@@ -1,5 +1,6 @@
 "use client";
 
+import ReportButton from "@/app/components/report/report-button";
 import Link from "@/app/components/locale-link";
 
 import { LanguageMenu, LanguageSwitcherFull } from "@/app/components/language-switcher";
@@ -157,6 +158,13 @@ export default function Footer() {
             <FooterLink href="/faq">{L("FAQ", "প্রশ্নোত্তর")}</FooterLink>
             <FooterLink href="/privacy">{L("Privacy policy", "গোপনীয়তা নীতি")}</FooterLink>
             <FooterLink href="/terms">{L("Terms of service", "সেবার শর্তাবলি")}</FooterLink>
+            <FooterLink href="/members">{L("Members", "সদস্য")}</FooterLink>
+            <ReportButton
+              target="site"
+              label={L("Report a problem", "সমস্যা জানান")}
+              className="flex w-fit items-center gap-1.5 text-sm text-neutral-400 transition hover:text-white"
+              iconClassName="h-3.5 w-3.5"
+            />
 
             <div className="mt-7 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
               <div className="flex items-center gap-2 text-xs font-medium text-neutral-300">

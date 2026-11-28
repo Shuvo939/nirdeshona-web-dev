@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import MarkReadOnView from "@/app/components/notifications/mark-read-on-view";
 import Link from "@/app/components/locale-link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Building2, Calendar, Flag, FolderKanban, Lock, RotateCcw } from "lucide-react";
@@ -36,6 +37,7 @@ export default async function ClientTicketPage({ params }: { params: Promise<{ i
 
   return (
     <main className="px-4 py-8 sm:px-6 lg:px-0">
+      <MarkReadOnView link={`/client/tickets/${ticket.id}`} />
       <div>
         <Link href="/client" className="inline-flex items-center gap-1.5 text-sm text-neutral-500 hover:text-neutral-950">
           <ArrowLeft className="h-4 w-4" /> {L("Back to projects & tickets", "প্রজেক্ট ও টিকেটে ফিরে যান")}

@@ -11,7 +11,8 @@ export default async function AdminLayout({ children }: { children: ReactNode })
     select
       (select count(*)::int from support_tickets where status in ('OPEN', 'IN_PROGRESS')) as tickets,
       (select count(*)::int from contact_requests where status = 'new') as contacts,
-      (select count(distinct comment_id)::int from comment_reports where resolved_at is null) as reports,
+      (select count(*)::int from reports where status = 'open') as reports,
+      (select count(distinct target_id)::int from reports where status = 'open' and target_type = 'comment') as comment_reports,
       (select count(*)::int from trash) as bin
   `;
   // Quote requests arrived with migration 0011; don't break the whole admin if it isn't applied yet.
@@ -30,7 +31,8 @@ export default async function AdminLayout({ children }: { children: ReactNode })
       label: "Content",
       links: [
         { href: "/admin/posts", label: "Posts", icon: "newspaper" },
-        { href: "/admin/comments", label: "Comments", icon: "comment", badge: counts.reports },
+        { href: "/admin/comments", label: "Comments", icon: "comment", badge: counts.comment_reports },
+        { href: "/admin/reports", label: "Reports", icon: "flag", badge: counts.reports },
         { href: "/admin/media", label: "Media", icon: "image" },
       ],
     },

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import MarkReadOnView from "@/app/components/notifications/mark-read-on-view";
 import { notFound } from "next/navigation";
 import {
   ArrowLeft,
@@ -86,6 +87,7 @@ export default async function AdminContactDetailPage({
 
   return (
     <div className="mx-auto max-w-4xl">
+      <MarkReadOnView link={`/admin/contacts/${id}`} />
       {/* BACK */}
       <Link
         href="/admin/contacts"

@@ -16,7 +16,11 @@ async function postTitle(commentId: string) {
 export async function setCommentStatus(commentId: string, status: "visible" | "hidden") {
   const { userId } = await requireAdmin();
   await sql`update comments set status = ${status}, updated_at = now() where id = ${commentId}`;
-  if (status === "visible") await sql`update comment_reports set resolved_at = now() where comment_id = ${commentId} and resolved_at is null`;
+  // Hiding settles the reports on it; showing it again means they were dismissed.
+  await sql`
+    update reports set status = ${status === "hidden" ? "resolved" : "dismissed"}, resolved_by = ${userId}, resolved_at = now()
+    where target_type = 'comment' and target_id = ${commentId} and status = 'open'
+  `;
   await logActivity(userId, {
     action: status === "hidden" ? "comment.hide" : "comment.restore",
     entity: "comment",
@@ -38,7 +42,10 @@ export async function deleteCommentAdmin(commentId: string) {
 
 export async function dismissReports(commentId: string) {
   const { userId } = await requireAdmin();
-  await sql`update comment_reports set resolved_at = now() where comment_id = ${commentId} and resolved_at is null`;
+  await sql`
+    update reports set status = 'dismissed', resolved_by = ${userId}, resolved_at = now()
+    where target_type = 'comment' and target_id = ${commentId} and status = 'open'
+  `;
   await logActivity(userId, { action: "comment.dismiss_reports", entity: "comment", entityId: commentId, summary: `Dismissed reports on a comment on “${await postTitle(commentId)}”` });
   revalidatePath("/admin/comments");
   refreshPublicContent();

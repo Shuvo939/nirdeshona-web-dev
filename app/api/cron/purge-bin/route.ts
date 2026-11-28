@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { sql } from "@/lib/db";
 import { purgeExpiredTrash } from "@/lib/trash";
 
 export const dynamic = "force-dynamic";
@@ -13,5 +14,9 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Not allowed." }, { status: 401 });
   }
   const purged = await purgeExpiredTrash();
-  return NextResponse.json({ ok: true, purged });
+  // Housekeeping: read notifications older than 90 days.
+  const oldNotifications = await sql`delete from notifications where read_at is not null and read_at < now() - interval '90 days'`
+    .then((r) => r.count)
+    .catch(() => 0);
+  return NextResponse.json({ ok: true, purged, oldNotifications });
 }

@@ -22,12 +22,14 @@ export async function GET(request: Request) {
 
   const [items, [{ unread }]] = await Promise.all([
     sql`
-      select id, type, title, message, link, read_at, created_at
-      from notifications
-      where user_id = ${user.id}
-        and (${before}::timestamptz is null or created_at < ${before})
-        and (${unreadOnly} = false or read_at is null)
-      order by created_at desc
+      select n.id, n.type, n.title, n.message, n.link, n.read_at, n.created_at, n.group_count,
+             a.full_name as actor_name, a.avatar_url as actor_avatar
+      from notifications n
+      left join profiles a on a.id = n.actor_id
+      where n.user_id = ${user.id}
+        and (${before}::timestamptz is null or n.created_at < ${before})
+        and (${unreadOnly} = false or n.read_at is null)
+      order by n.created_at desc
       limit ${limit + 1}
     `,
     sql`select count(*)::int as unread from notifications where user_id = ${user.id} and read_at is null`,

@@ -9,7 +9,9 @@ import { startNavigationProgress } from "@/app/components/navigation-progress";
 import NotificationItem, { type NotificationRow } from "@/app/components/notifications/notification-item";
 import { useI18n } from "@/lib/i18n/client";
 
-const POLL_MS = 60_000;
+import { announceNotificationsChanged, onNotificationsChanged } from "@/app/components/notifications/notification-sync";
+
+const POLL_MS = 45_000;
 
 export default function NotificationBell({ initialUnread }: { initialUnread: number }) {
   const router = useRouter();
@@ -40,7 +42,9 @@ export default function NotificationBell({ initialUnread }: { initialUnread: num
     document.addEventListener("visibilitychange", refresh);
     window.addEventListener("focus", refresh);
     const timer = window.setInterval(refresh, POLL_MS);
+    const stop = onNotificationsChanged(() => void load());
     return () => {
+      stop();
       document.removeEventListener("visibilitychange", refresh);
       window.removeEventListener("focus", refresh);
       window.clearInterval(timer);
@@ -65,6 +69,7 @@ export default function NotificationBell({ initialUnread }: { initialUnread: num
     setUnread(0);
     setItems((prev) => prev?.map((n) => ({ ...n, read_at: n.read_at ?? new Date().toISOString() })) ?? null);
     await fetch("/api/notifications", { method: "POST" }).catch(() => undefined);
+    announceNotificationsChanged();
     router.refresh();
   }
 
@@ -73,7 +78,7 @@ export default function NotificationBell({ initialUnread }: { initialUnread: num
     if (!item.read_at) {
       setUnread((u) => Math.max(0, u - 1));
       setItems((prev) => prev?.map((n) => (n.id === item.id ? { ...n, read_at: new Date().toISOString() } : n)) ?? null);
-      void fetch(`/api/notifications?id=${item.id}`, { method: "POST", keepalive: true });
+      void fetch(`/api/notifications?id=${item.id}`, { method: "POST", keepalive: true }).then(() => announceNotificationsChanged());
     }
     startNavigationProgress();
     router.push(lp(item.link || "/notifications"));

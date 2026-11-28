@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useCallback, useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, CheckCheck, Loader2, Trash2 } from "lucide-react";
 
@@ -9,6 +9,7 @@ import { startNavigationProgress } from "@/app/components/navigation-progress";
 import { useI18n } from "@/lib/i18n/client";
 
 import NotificationItem, { type NotificationRow } from "./notification-item";
+import { announceNotificationsChanged, onNotificationsChanged } from "./notification-sync";
 
 const PAGE = 20;
 
@@ -31,6 +32,30 @@ export default function NotificationCenter({
   const [loadingMore, setLoadingMore] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [, start] = useTransition();
+
+  // New notifications and reads from other tabs or the header bell show up here without a reload.
+  const refresh = useCallback(async () => {
+    const res = await fetch(`/api/notifications?limit=${PAGE}`, { cache: "no-store" }).catch(() => null);
+    if (!res?.ok) return;
+    const json = await res.json();
+    const fresh: NotificationRow[] = json.items;
+    const oldest = fresh[fresh.length - 1]?.created_at;
+    setItems((prev) => {
+      const ids = new Set(fresh.map((n) => n.id));
+      return [...fresh, ...prev.filter((n) => !ids.has(n.id) && (!oldest || n.created_at < oldest))];
+    });
+    setUnread(json.unread);
+  }, []);
+
+  useEffect(() => {
+    const onVisible = () => document.visibilityState === "visible" && void refresh();
+    document.addEventListener("visibilitychange", onVisible);
+    const stop = onNotificationsChanged(() => void refresh());
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      stop();
+    };
+  }, [refresh]);
 
   async function loadMore() {
     const last = items[items.length - 1];
@@ -55,6 +80,7 @@ export default function NotificationCenter({
     setUnread(0);
     start(async () => {
       await fetch("/api/notifications", { method: "POST" }).catch(() => undefined);
+      announceNotificationsChanged();
       router.refresh();
     });
   }
@@ -72,7 +98,7 @@ export default function NotificationCenter({
     if (!item.read_at) {
       setUnread((u) => Math.max(0, u - 1));
       setItems((prev) => prev.map((n) => (n.id === item.id ? { ...n, read_at: new Date().toISOString() } : n)));
-      void fetch(`/api/notifications?id=${item.id}`, { method: "POST", keepalive: true });
+      void fetch(`/api/notifications?id=${item.id}`, { method: "POST", keepalive: true }).then(() => announceNotificationsChanged());
     }
     if (item.link) {
       startNavigationProgress();

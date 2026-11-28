@@ -37,7 +37,7 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
     <>
       <PageHero
         title={L("Members", "সদস্য")}
-        description={L("The team and readers who write, comment and share what they know.", "যাঁরা লেখেন, মন্তব্য করেন আর নিজের জানা ভাগ করে নেন — টিম ও পাঠকেরা।")}
+        description={L("Our team, clients and readers who write, comment and share what they know.", "আমাদের টিম, ক্লায়েন্ট আর পাঠকেরা — যাঁরা লেখেন, মন্তব্য করেন আর নিজের জানা ভাগ করে নেন।")}
         breadcrumbs={[{ label: L("Members", "সদস্য") }]}
       >
         <form action="/members" role="search" className="flex w-full max-w-xl items-center gap-2 rounded-full border border-neutral-200 bg-white p-1.5 pl-4 shadow-sm">
@@ -85,6 +85,9 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
                         <p className="flex items-center gap-1.5 font-semibold text-neutral-950">
                           <span className="truncate">{m.full_name || L("Member", "সদস্য")}</span>
                           {m.is_team && <BadgeCheck className="h-4 w-4 shrink-0 text-sky-600" aria-label={L("Nirdeshona team", "নির্দেশনা টিম")} />}
+                          {m.is_client && !m.is_team && (
+                            <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">{L("Client", "ক্লায়েন্ট")}</span>
+                          )}
                         </p>
                         <p className="truncate text-xs text-neutral-500">
                           {m.company || L(`Joined ${date(m.joined_at, { month: "long", year: "numeric" })}`, `যোগ দিয়েছেন ${date(m.joined_at, { month: "long", year: "numeric" })}`)}

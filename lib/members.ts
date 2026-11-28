@@ -1,13 +1,15 @@
 import "server-only";
 
+import type { ProjectCardData } from "@/app/components/project-card";
 import { sql } from "@/lib/db";
+import { tcol } from "@/lib/i18n/sql";
 
 /*
  * Public member profiles (/members, /members/[id]).
- * Only what is already public on the site is shown: name, photo, company,
- * bio, join date, the Team badge, visible comments and published posts.
- * Email, phone and client relationships never appear. Suspended accounts
- * have no public profile.
+ * Shown: name, photo, company, bio, join date, the Team / Client badges,
+ * the projects of the clients they belong to, visible comments and
+ * published posts. Email and phone never appear. Suspended accounts have
+ * no public profile.
  */
 
 export type MemberCard = {
@@ -17,6 +19,7 @@ export type MemberCard = {
   company: string | null;
   bio: string | null;
   is_team: boolean;
+  is_client: boolean;
   joined_at: string;
   comment_count: number;
   post_count: number;
@@ -41,6 +44,7 @@ export async function getMember(id: string) {
   if (!isMemberId(id)) return null;
   const [row] = await sql`
     select p.id, p.full_name, p.avatar_url, p.company, p.bio, p.role = 'ADMIN' as is_team, p.created_at as joined_at,
+           exists (select 1 from client_members cm where cm.user_id = p.id) as is_client,
            (select count(*)::int from comments c join posts po on po.id = c.post_id
              where c.user_id = p.id and c.status = 'visible' and po.status = 'published') as comment_count,
            (select count(*)::int from posts po where po.author_id = p.id and po.status = 'published') as post_count,
@@ -83,6 +87,7 @@ export async function listMembers({ q, page }: { q: string; page: number }) {
   const rows = (await sql`
     with active as (
       select p.id, p.full_name, p.avatar_url, p.company, p.bio, p.role = 'ADMIN' as is_team, p.created_at as joined_at,
+             exists (select 1 from client_members cm where cm.user_id = p.id) as is_client,
              (select count(*)::int from comments c join posts po on po.id = c.post_id
                where c.user_id = p.id and c.status = 'visible' and po.status = 'published') as comment_count,
              (select count(*)::int from posts po where po.author_id = p.id and po.status = 'published') as post_count
@@ -92,9 +97,30 @@ export async function listMembers({ q, page }: { q: string; page: number }) {
     )
     select *, count(*) over ()::int as total
     from active
-    where comment_count > 0 or post_count > 0 or is_team
+    where comment_count > 0 or post_count > 0 or is_team or is_client
     order by is_team desc, (post_count * 5 + comment_count) desc, joined_at asc
     limit ${MEMBERS_PER_PAGE} offset ${offset}
   `) as unknown as (MemberCard & { total: number })[];
   return { members: rows as MemberCard[], total: rows[0]?.total ?? 0 };
+}
+
+/** The organisations (clients) a member belongs to, with their projects. */
+export async function getMemberProjects(id: string, locale: "bn" | "en") {
+  const rows = (await sql`
+    select c.id as client_id, c.name as client_name, c.logo_url as client_logo,
+           pr.id, pr.slug, ${tcol(locale, "pr.title")} as title, ${tcol(locale, "pr.short_description")} as short_description,
+           pr.category, pr.status::text as status, pr.progress_percent, pr.cover_image_url, pr.featured
+    from client_members cm
+    join clients c on c.id = cm.client_id
+    left join projects pr on pr.client_id = c.id
+    where cm.user_id = ${id}
+    order by c.name, pr.featured desc nulls last, pr.updated_at desc nulls last
+  `) as unknown as (ProjectCardData & { client_id: string; client_name: string; client_logo: string | null })[];
+  const clients = new Map<string, { name: string; logo: string | null; projects: ProjectCardData[] }>();
+  for (const r of rows) {
+    const entry = clients.get(r.client_id) ?? { name: r.client_name, logo: r.client_logo, projects: [] };
+    if (r.id) entry.projects.push({ ...r, client_name: r.client_name });
+    clients.set(r.client_id, entry);
+  }
+  return Array.from(clients.values());
 }

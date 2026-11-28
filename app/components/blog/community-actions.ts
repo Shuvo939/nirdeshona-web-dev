@@ -8,7 +8,7 @@ import { REACTIONS, getCommentReactionSummary, type CommentNode, type ReactionTy
 import { sql } from "@/lib/db";
 import { moveToTrash } from "@/lib/trash";
 import { msg } from "@/lib/i18n/server";
-import { notifyUsers } from "@/lib/notifications";
+import { notifyStacked, notifyUsers } from "@/lib/notifications";
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -21,21 +21,13 @@ async function activeUser() {
   return { user };
 }
 
-async function notify(userId: string, type: "comment" | "reply" | "reaction", title: string, message: string | null, link: string) {
-  await notifyUsers([userId], { type, title, message, link });
+async function notify(userId: string, type: "comment" | "reply" | "mention", title: string, message: string | null, link: string, actorId: string) {
+  await notifyUsers([userId], { type, title, message, link, actorId });
 }
 
-/** One reaction notification per person and target, and only for a brand-new reaction. */
+/** Reactions stack into one notification per item while it's unread ("Rahim and 2 others…"). */
 async function notifyReaction(ownerId: string | null, actor: { id: string; fullName: string | null }, title: string, link: string) {
-  if (!ownerId || ownerId === actor.id) return;
-  const [recent] = await sql`
-    select 1 from notifications
-    where user_id = ${ownerId} and type = 'reaction' and link = ${link} and title = ${title}
-      and created_at > now() - interval '1 day'
-    limit 1
-  `.catch(() => [] as unknown[]);
-  if (recent) return;
-  await notify(ownerId, "reaction", title, null, link);
+  await notifyStacked(ownerId, { type: "reaction", title, link, actorId: actor.id });
 }
 
 export async function addComment(input: { postId: string; parentId?: string | null; content: string }): Promise<Result<{ comment: CommentNode }>> {
@@ -60,36 +52,44 @@ export async function addComment(input: { postId: string; parentId?: string | nu
   if (dupes > 0) return { ok: false, error: await msg("You already posted that comment.", "এই মন্তব্যটি আপনি আগেই পোস্ট করেছেন।") };
 
   // Replies are two levels deep: a reply to a reply attaches to the root.
+  // The person being answered is kept as a mention (shown as "@Name" before
+  // the text), never typed into it, so editing the text can't break it.
   let parentId: string | null = null;
-  let parentAuthor: string | null = null;
+  let mentionId: string | null = null;
+  let mentionName: string | null = null;
   if (input.parentId) {
     const [parent] = await sql`
-      select id, parent_id, user_id from comments
-      where id = ${input.parentId} and post_id = ${post.id} and status = 'visible'
+      select c.id, c.parent_id, c.user_id, p.full_name from comments c join profiles p on p.id = c.user_id
+      where c.id = ${input.parentId} and c.post_id = ${post.id} and c.status = 'visible'
     `;
     if (!parent) return { ok: false, error: await msg("That comment no longer exists.", "মন্তব্যটি আর নেই।") };
     parentId = parent.parent_id ?? parent.id;
-    parentAuthor = parent.user_id;
+    if (parent.user_id !== user.id) {
+      mentionId = parent.user_id;
+      mentionName = parent.full_name;
+    }
   }
 
   const [row] = await sql`
-    insert into comments (post_id, user_id, parent_id, content, status)
-    values (${post.id}, ${user.id}, ${parentId}, ${content.data}, 'visible')
+    insert into comments (post_id, user_id, parent_id, content, status, mention_user_id)
+    values (${post.id}, ${user.id}, ${parentId}, ${content.data}, 'visible', ${mentionId})
     returning id, parent_id, content, created_at, edited_at, user_id
   `;
 
   const link = `/blog/${post.slug}#comment-${row.id}`;
   const name = user.fullName || "Someone";
-  if (parentAuthor && parentAuthor !== user.id) {
-    await notify(parentAuthor, "reply", `${name} replied to your comment`, content.data, link);
-  } else if (!parentAuthor && post.author_id && post.author_id !== user.id) {
-    await notify(post.author_id, "comment", `${name} commented on “${post.title}”`, content.data, link);
+  if (mentionId) {
+    await notify(mentionId, "reply", `${name} replied to your comment`, content.data, link, user.id);
+  } else if (!parentId && post.author_id && post.author_id !== user.id) {
+    await notify(post.author_id, "comment", `${name} commented on “${post.title}”`, content.data, link, user.id);
   }
 
   return {
     ok: true,
     comment: {
       ...(row as unknown as Pick<CommentNode, "id" | "parent_id" | "content" | "created_at" | "edited_at" | "user_id">),
+      mention_user_id: mentionId,
+      mention_name: mentionName,
       full_name: user.fullName,
       avatar_url: user.avatarUrl,
       role: user.role,
@@ -155,7 +155,13 @@ export async function hideComment(commentId: string): Promise<Result> {
     update comments c set status = 'hidden', updated_at = now() from posts p
     where c.id = ${commentId} and p.id = c.post_id returning p.title
   `;
-  if (row) await logActivity(user.id, { action: "comment.hide", entity: "comment", entityId: commentId, summary: `Hid a comment on “${row.title}”` });
+  if (row) {
+    await sql`
+      update reports set status = 'resolved', resolved_by = ${user.id}, resolved_at = now()
+      where target_type = 'comment' and target_id = ${commentId} and status = 'open'
+    `;
+    await logActivity(user.id, { action: "comment.hide", entity: "comment", entityId: commentId, summary: `Hid a comment on “${row.title}”` });
+  }
   return { ok: true };
 }
 
@@ -187,19 +193,6 @@ export async function setCommentReaction(
     await sql`delete from comment_likes where comment_id = ${commentId} and user_id = ${auth.user.id}`;
   }
   return { ok: true, ...(await getCommentReactionSummary(commentId, auth.user.id)) };
-}
-
-export async function reportComment(commentId: string, reason: string): Promise<Result> {
-  if (!isUuid(commentId)) return { ok: false, error: await msg("Comment not found.", "মন্তব্যটি পাওয়া যায়নি।") };
-  const auth = await activeUser();
-  if ("error" in auth) return { ok: false, error: auth.error! };
-  const text = reason.trim().slice(0, 300) || "Inappropriate";
-  await sql`
-    insert into comment_reports (comment_id, reporter_id, reason)
-    select id, ${auth.user.id}, ${text} from comments where id = ${commentId}
-    on conflict (comment_id, reporter_id) do update set reason = excluded.reason, created_at = now(), resolved_at = null
-  `;
-  return { ok: true };
 }
 
 export async function setPostReaction(postId: string, type: ReactionType | null): Promise<Result> {

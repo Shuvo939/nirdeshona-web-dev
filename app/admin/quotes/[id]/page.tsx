@@ -1,4 +1,5 @@
 import Link from "next/link";
+import MarkReadOnView from "@/app/components/notifications/mark-read-on-view";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Mail, MessageCircle, Phone, Trash2 } from "lucide-react";
 
@@ -67,6 +68,7 @@ export default async function AdminQuotePage({ params }: { params: Promise<{ id:
 
   return (
     <div className="flex flex-col gap-6">
+      <MarkReadOnView link={`/admin/quotes/${id}`} />
       <Link href="/admin/quotes" className="inline-flex w-fit items-center gap-2 text-sm text-neutral-500 hover:text-neutral-950">
         <ArrowLeft className="h-4 w-4" /> All quote requests
       </Link>
