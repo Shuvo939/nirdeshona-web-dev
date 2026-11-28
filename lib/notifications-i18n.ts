@@ -16,6 +16,8 @@ const who = (name: string) => (name === "Someone" ? "কেউ একজন" : n
 const TITLE_RULES: [RegExp, (...m: string[]) => string][] = [
   [/^(.+) replied to your comment$/, (n) => `${who(n)} আপনার মন্তব্যের উত্তর দিয়েছেন`],
   [/^(.+) mentioned you in a comment$/, (n) => `${who(n)} একটি মন্তব্যে আপনাকে উল্লেখ করেছেন`],
+  [/^Your (.+) report was resolved$/, (t) => `${targetBn(t)} নিয়ে আপনার রিপোর্টের সমাধান হয়েছে`],
+  [/^Your (.+) report was reviewed$/, (t) => `${targetBn(t)} নিয়ে আপনার রিপোর্টটি দেখা হয়েছে`],
   [/^New (.+) report: (.+)$/, (t, r) => `নতুন রিপোর্ট (${targetBn(t)}): ${reasonBn(r)}`],
   [/^(.+) commented on “(.+)”$/, (n, t) => `${who(n)} “${t}” লেখায় মন্তব্য করেছেন`],
   [/^(.+) reacted to your comment$/, (n) => `${who(n)} আপনার মন্তব্যে রিঅ্যাকশন দিয়েছেন`],
@@ -29,6 +31,8 @@ const TITLE_RULES: [RegExp, (...m: string[]) => string][] = [
 ];
 
 const MESSAGE_RULES: [RegExp, (...m: string[]) => string][] = [
+  [/^Thanks — we've taken action\.$/, () => "ধন্যবাদ — আমরা ব্যবস্থা নিয়েছি।"],
+  [/^We looked into it and found nothing that breaks our rules\.$/, () => "আমরা বিষয়টি দেখেছি, নিয়মবিরুদ্ধ কিছু পাইনি।"],
   [/^Your client portal is ready — see project progress and open support tickets\.$/, () => "আপনার ক্লায়েন্ট পোর্টাল প্রস্তুত — প্রজেক্টের অগ্রগতি দেখুন, সাপোর্ট টিকেট খুলুন।"],
 ];
 

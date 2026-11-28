@@ -1,15 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Flag, Loader2, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { CheckCircle2, Flag, X } from "lucide-react";
 
-import { useLoginPrompt } from "@/app/components/auth/auth-context";
-import Captcha, { type CaptchaValue } from "@/app/components/captcha";
+import Link from "@/app/components/locale-link";
 import Portal, { useScrollLock, useVisibleHeight } from "@/app/components/ui/portal";
 import { useI18n } from "@/lib/i18n/client";
-import { DETAILS_MAX, DETAILS_MIN, REASON_LABEL, REASONS_FOR, type ReportReason, type ReportTarget } from "@/lib/report-reasons";
+import type { ReportTarget } from "@/lib/report-reasons";
 
-import { submitReport } from "./actions";
+import ReportForm from "./report-form";
 
 const TITLES: Record<ReportTarget, [string, string]> = {
   post: ["Report this article", "লেখাটি রিপোর্ট করুন"],
@@ -35,67 +34,17 @@ export default function ReportDialog({
   onClose: () => void;
   onDone: () => void;
 }) {
-  const { L, locale, tm, num } = useI18n();
-  const openLogin = useLoginPrompt();
-  const reasons = REASONS_FOR[target];
-  const [reason, setReason] = useState<ReportReason | null>(null);
-  const [details, setDetails] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [challenge, setChallenge] = useState<{ token: string; image: string } | null>(null);
-  const [captcha, setCaptcha] = useState<CaptchaValue>({ token: "", answer: "" });
-  const [captchaKey, setCaptchaKey] = useState(0);
-  const detailsRef = useRef<HTMLTextAreaElement>(null);
-  const needsCaptcha = target === "site";
+  const { L } = useI18n();
+  const [done, setDone] = useState(false);
 
   useScrollLock();
   const visibleHeight = useVisibleHeight();
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !busy && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && (done ? onDone() : onClose());
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [busy, onClose]);
-
-  useEffect(() => {
-    if (!needsCaptcha) return;
-    fetch("/api/captcha", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((c) => c && setChallenge(c))
-      .catch(() => undefined);
-  }, [needsCaptcha]);
-
-  useEffect(() => {
-    if (reason === "other") detailsRef.current?.focus();
-  }, [reason]);
-
-  const other = reason === "other";
-  const tooShort = other && details.trim().length < DETAILS_MIN;
-  const canSend = Boolean(reason) && !tooShort && !busy && (!needsCaptcha || Boolean(captcha.answer));
-
-  async function send() {
-    if (!reason) return setError(L("Choose a reason.", "একটি কারণ বেছে নিন।"));
-    if (tooShort) return setError(L("Please describe the problem in a few words.", "সমস্যাটি কয়েক কথায় লিখুন।"));
-    setBusy(true);
-    setError(null);
-    const res = await submitReport({
-      targetType: target,
-      targetId,
-      reason,
-      details: other ? details.trim() : "",
-      pageUrl: window.location.pathname + window.location.search,
-      ...(needsCaptcha ? { captchaToken: captcha.token, captchaAnswer: captcha.answer } : {}),
-    }).catch(() => ({ ok: false as const, error: L("Couldn't send the report. Please try again.", "রিপোর্ট পাঠানো যায়নি। আবার চেষ্টা করুন।") }));
-    setBusy(false);
-    if (res.ok) return onDone();
-    if ("needLogin" in res && res.needLogin) {
-      onClose();
-      openLogin({ reason: L("Log in to report this.", "রিপোর্ট করতে লগইন করুন।") });
-      return;
-    }
-    if (needsCaptcha) setCaptchaKey((k) => k + 1);
-    setError(tm(res.error) ?? res.error);
-  }
+  }, [done, onClose, onDone]);
 
   const [titleEn, titleBn] = TITLES[target];
 
@@ -104,7 +53,7 @@ export default function ReportDialog({
       <div
         className="fixed inset-x-0 top-0 z-[140] flex h-[100dvh] items-end justify-center bg-scrim/45 backdrop-blur-sm sm:items-center sm:p-4"
         style={visibleHeight ? { height: visibleHeight } : undefined}
-        onClick={() => !busy && onClose()}
+        onClick={done ? onDone : onClose}
       >
         <div
           role="dialog"
@@ -130,8 +79,7 @@ export default function ReportDialog({
             </div>
             <button
               type="button"
-              onClick={onClose}
-              disabled={busy}
+              onClick={done ? onDone : onClose}
               aria-label={L("Close", "বন্ধ করুন")}
               className="-mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-neutral-500 hover:bg-neutral-100"
             >
@@ -139,75 +87,27 @@ export default function ReportDialog({
             </button>
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-2 sm:px-6">
-            <fieldset>
-              <legend className="mb-2 text-sm font-medium text-neutral-800">{L("What's the problem?", "সমস্যাটা কী?")}</legend>
-              <div className="flex flex-col gap-1.5">
-                {reasons.map((r) => (
-                  <label
-                    key={r}
-                    className="flex cursor-pointer items-center gap-3 rounded-xl border border-neutral-200 px-3.5 py-2.5 text-sm text-neutral-800 transition hover:border-neutral-300 has-[:checked]:border-neutral-950 has-[:checked]:bg-neutral-50"
-                  >
-                    <input type="radio" name="report-reason" checked={reason === r} onChange={() => setReason(r)} className="accent-neutral-950" />
-                    {locale === "bn" ? REASON_LABEL[r].bn : REASON_LABEL[r].en}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-
-            {other && (
-              <label className="mt-3 block">
-                <span className="mb-1.5 block text-sm font-medium text-neutral-800">{L("Describe the problem", "সমস্যাটি লিখুন")}</span>
-                <textarea
-                  ref={detailsRef}
-                  value={details}
-                  onChange={(e) => setDetails(e.target.value.slice(0, DETAILS_MAX))}
-                  rows={4}
-                  maxLength={DETAILS_MAX}
-                  placeholder={L("What's wrong? Add anything that helps us find it.", "কী ভুল হয়েছে? খুঁজে পেতে সাহায্য করে এমন যেকোনো তথ্য দিন।")}
-                  className="w-full resize-y rounded-xl border border-neutral-200 bg-white px-3.5 py-2.5 text-sm leading-6 text-neutral-900 outline-none transition focus:border-neutral-950 focus:ring-2 focus:ring-neutral-950/10"
-                />
-                <span className="mt-1 flex justify-between text-xs text-neutral-400">
-                  <span>{tooShort ? L(`At least ${DETAILS_MIN} characters`, `কমপক্ষে ${num(DETAILS_MIN)} অক্ষর`) : ""}</span>
-                  <span>
-                    {details.length}/{DETAILS_MAX}
-                  </span>
-                </span>
-              </label>
-            )}
-
-            {needsCaptcha && (
-              <div className="mt-4">
-                <span className="mb-1.5 block text-sm font-medium text-neutral-800">{L("Security check — add the numbers", "নিরাপত্তা যাচাই — যোগফল লিখুন")}</span>
-                {challenge ? (
-                  <Captcha initial={challenge} refreshKey={captchaKey} onChange={setCaptcha} name="report-captcha" />
-                ) : (
-                  <span className="block h-12 animate-pulse rounded-xl bg-neutral-100" />
-                )}
-              </div>
-            )}
-
-            {error && (
-              <p role="alert" className="mt-3 rounded-xl bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
-                {error}
+          {done ? (
+            <div className="flex flex-col items-center px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-4 text-center">
+              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+                <CheckCircle2 className="h-6 w-6" aria-hidden />
+              </span>
+              <p className="mt-3 font-semibold text-neutral-950">{L("Thanks — your report is in", "ধন্যবাদ — রিপোর্টটি পেয়েছি")}</p>
+              <p className="mt-1 max-w-xs text-sm text-neutral-500">
+                {L("Our team will review it. You'll get a notification when it's handled.", "আমাদের টিম এটি দেখবে। ব্যবস্থা নেওয়া হলে নোটিফিকেশন পাবেন।")}
               </p>
-            )}
-          </div>
-
-          <div className="flex justify-end gap-2 border-t border-neutral-100 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:px-6 sm:pb-5">
-            <button type="button" onClick={onClose} disabled={busy} className="h-10 rounded-xl border border-neutral-200 px-4 text-sm font-medium hover:bg-neutral-50">
-              {L("Cancel", "বাতিল")}
-            </button>
-            <button
-              type="button"
-              disabled={!canSend}
-              onClick={send}
-              className="inline-flex h-10 items-center gap-2 rounded-xl bg-neutral-950 px-4 text-sm font-semibold text-white transition hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-              {L("Send report", "রিপোর্ট পাঠান")}
-            </button>
-          </div>
+              <div className="mt-5 flex w-full gap-2 sm:w-auto">
+                <Link href="/reports" onClick={onDone} className="flex h-10 flex-1 items-center justify-center rounded-xl border border-neutral-200 px-4 text-sm font-medium hover:bg-neutral-50 sm:flex-none">
+                  {L("My reports", "আমার রিপোর্ট")}
+                </Link>
+                <button type="button" onClick={onDone} className="h-10 flex-1 rounded-xl bg-neutral-950 px-5 text-sm font-semibold text-white hover:bg-neutral-800 sm:flex-none">
+                  {L("Done", "ঠিক আছে")}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <ReportForm target={target} targetId={targetId} onCancel={onClose} onDone={() => setDone(true)} />
+          )}
         </div>
       </div>
     </Portal>

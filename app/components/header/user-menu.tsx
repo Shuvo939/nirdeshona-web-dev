@@ -2,13 +2,14 @@
 
 import { useI18n } from "@/lib/i18n/client";
 
+import { useReportHref } from "@/app/components/report/report-button";
 import ConfirmButton from "@/app/components/confirm-button";
 import Link from "@/app/components/locale-link";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowUpRight,
   ChevronDown,
-  CircleHelp,
+  CircleHelp, Flag,
   FolderKanban,
   LayoutDashboard,
   LogOut,
@@ -33,6 +34,7 @@ export default function UserMenu({
 }: Props) {
   const [open, setOpen] = useState(false);
   const { L } = useI18n();
+  const reportHref = useReportHref();
   const menuRef = useRef<HTMLDivElement>(null);
 
   const displayName =
@@ -250,6 +252,14 @@ export default function UserMenu({
               icon={<CircleHelp className="h-4 w-4" />}
               label={L("Support", "সাপোর্ট")}
               description={L("Get help or contact us", "সাহায্য নিন বা যোগাযোগ করুন")}
+              onClick={() => setOpen(false)}
+            />
+
+            <MenuItem
+              href={reportHref}
+              icon={<Flag className="h-4 w-4" />}
+              label={L("Report a problem", "সমস্যা জানান")}
+              description={L("Broken page or rule-breaking content", "ভাঙা পেজ বা নিয়মবিরুদ্ধ কিছু")}
               onClick={() => setOpen(false)}
             />
           </div>

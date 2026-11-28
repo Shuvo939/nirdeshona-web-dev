@@ -1,6 +1,5 @@
 "use client";
 
-import ReportButton from "@/app/components/report/report-button";
 import Link from "@/app/components/locale-link";
 
 import { LanguageMenu, LanguageSwitcherFull } from "@/app/components/language-switcher";
@@ -8,6 +7,7 @@ import ThemeToggle, { ThemeSwitch } from "@/app/components/theme-toggle";
 import { getContent } from "@/lib/content";
 import { site } from "@/lib/site";
 import { useI18n } from "@/lib/i18n/client";
+import { useReportHref } from "@/app/components/report/report-button";
 import {
   ArrowUpRight,
   CheckCircle2,
@@ -22,6 +22,7 @@ import {
 export default function Footer() {
   const year = new Date().getFullYear();
   const { L, locale, num, digits } = useI18n();
+  const reportHref = useReportHref();
   const { services } = getContent(locale);
 
   return (
@@ -159,12 +160,7 @@ export default function Footer() {
             <FooterLink href="/privacy">{L("Privacy policy", "গোপনীয়তা নীতি")}</FooterLink>
             <FooterLink href="/terms">{L("Terms of service", "সেবার শর্তাবলি")}</FooterLink>
             <FooterLink href="/members">{L("Members", "সদস্য")}</FooterLink>
-            <ReportButton
-              target="site"
-              label={L("Report a problem", "সমস্যা জানান")}
-              className="flex w-fit items-center gap-1.5 text-sm text-neutral-400 transition hover:text-white"
-              iconClassName="h-3.5 w-3.5"
-            />
+            <FooterLink href={reportHref}>{L("Report a problem", "সমস্যা জানান")}</FooterLink>
 
             <div className="mt-7 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
               <div className="flex items-center gap-2 text-xs font-medium text-neutral-300">

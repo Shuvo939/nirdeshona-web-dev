@@ -842,10 +842,7 @@ export default function CommentsSection({
           target="comment"
           targetId={reporting.id}
           onClose={() => setReporting(null)}
-          onDone={() => {
-            setReporting(null);
-            flash(L("Thanks — our team will review this comment.", "ধন্যবাদ — আমাদের টিম মন্তব্যটি দেখবে।"));
-          }}
+          onDone={() => setReporting(null)}
         />
       )}
 

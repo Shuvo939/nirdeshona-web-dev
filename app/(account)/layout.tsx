@@ -40,6 +40,7 @@ export default async function AccountLayout({ children }: { children: ReactNode 
         { href: "/account", label: L("Overview", "সারসংক্ষেপ"), icon: "dashboard", exact: true },
         { href: "/notifications", label: L("Notifications", "নোটিফিকেশন"), icon: "bell", badge: counts.unread },
         { href: "/profile", label: L("Profile", "প্রোফাইল"), icon: "user" },
+        { href: "/reports", label: L("My reports", "আমার রিপোর্ট"), icon: "flag" },
         { href: "/settings", label: L("Settings", "সেটিংস"), icon: "settings" },
       ],
     },
