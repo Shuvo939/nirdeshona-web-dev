@@ -158,7 +158,7 @@ export async function addClientMember(clientId: string, _prev: FormState, formDa
   `;
   await sendEmail({
     to: email,
-    subject: `Your ${site.name} client portal is ready`,
+    subject: `Your ${site.legalName} client portal is ready`,
     heading: `Welcome${user.full_name ? `, ${user.full_name}` : ""}!`,
     body: `Your account is now linked to ${client.name}. In the client portal you can follow project progress, open support tickets and talk to our team.`,
     cta: { label: "Open client portal", url: `${site.url}/client` },
@@ -202,7 +202,7 @@ export async function grantClientAccess(clientId: string, userId: string) {
   `;
   await sendEmail({
     to: user.email,
-    subject: `Your ${site.name} client portal is ready`,
+    subject: `Your ${site.legalName} client portal is ready`,
     heading: `Welcome${user.full_name ? `, ${user.full_name}` : ""}!`,
     body: `Your account is now linked to ${client.name}. In the client portal you can follow project progress, open support tickets and talk to our team.`,
     cta: { label: "Open client portal", url: `${site.url}/client` },

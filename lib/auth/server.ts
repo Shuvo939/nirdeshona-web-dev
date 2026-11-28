@@ -6,7 +6,7 @@ import { emailOTP } from "better-auth/plugins";
 
 import { sql } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
-import { DEFAULT_LOCALE, LOCALE_COOKIE, isLocale, type Locale } from "@/lib/i18n/config";
+import { site } from "@/lib/site";
 
 import { SiteDialect } from "./kysely-dialect";
 import { hashPassword, verifyPassword } from "./password";
@@ -29,12 +29,6 @@ const ORIGINS = [
   "http://127.0.0.1:*",
 ];
 
-function localeOf(request?: Request): Locale {
-  const cookie = request?.headers.get("cookie") ?? "";
-  const match = cookie.match(new RegExp(`(?:^|;\\s*)${LOCALE_COOKIE}=([^;]+)`));
-  return isLocale(match?.[1]) ? match![1] as Locale : DEFAULT_LOCALE;
-}
-
 function createAuth() {
   return betterAuth({
     appName: "Nirdeshona Web",
@@ -56,16 +50,14 @@ function createAuth() {
       changeEmail: {
         enabled: true,
         // The current address confirms first; then the new address gets a verification link.
-        async sendChangeEmailConfirmation({ user, newEmail, url }, request) {
-          const bn = localeOf(request) === "bn";
+        async sendChangeEmailConfirmation({ user, newEmail, url }) {
           await sendEmail({
             to: user.email,
-            subject: bn ? "ইমেইল বদলানোর অনুরোধ নিশ্চিত করুন" : "Confirm your email change",
-            heading: bn ? "ইমেইল বদলানোর অনুরোধ" : "Email change requested",
-            body: bn
-              ? `আপনার অ্যাকাউন্টের ইমেইল ${newEmail}-এ বদলানোর অনুরোধ এসেছে। আপনি করে থাকলে নিচের বাটনে চাপুন; তারপর নতুন ঠিকানায় যাওয়া লিংকটিও নিশ্চিত করতে হবে।\n\nআপনি এই অনুরোধ না করে থাকলে এই ইমেইলটি উপেক্ষা করুন এবং পাসওয়ার্ড বদলে নিন।`
-              : `Someone asked to change your account's email to ${newEmail}. If it was you, confirm below; then confirm the link sent to the new address too.\n\nIf it wasn't you, ignore this email and change your password.`,
-            cta: { label: bn ? "পরিবর্তন নিশ্চিত করুন" : "Confirm the change", url },
+            subject: "Confirm your email change",
+            heading: "Confirm your email change",
+            body: `Someone asked to change the email on your ${site.legalName} account to ${newEmail}.\n\nIf it was you, confirm below. We'll then send a link to the new address to finish the change.`,
+            cta: { label: "Confirm the change", url },
+            footnote: "Didn't ask for this? Ignore this email and change your password. Your email stays the same.",
           });
         },
       },
@@ -121,16 +113,14 @@ function createAuth() {
       sendOnSignIn: true,
       autoSignInAfterVerification: true,
       expiresIn: 60 * 60 * 24,
-      async sendVerificationEmail({ user, url }, request) {
-        const bn = localeOf(request) === "bn";
+      async sendVerificationEmail({ user, url }) {
         await sendEmail({
           to: user.email,
-          subject: bn ? "আপনার ইমেইল নিশ্চিত করুন" : "Confirm your email",
-          heading: bn ? "ইমেইল নিশ্চিত করুন" : "Confirm your email",
-          body: bn
-            ? `নির্দেশনা ওয়েবে স্বাগতম${user.name ? `, ${user.name}` : ""}! অ্যাকাউন্ট চালু করতে নিচের বাটনে চাপুন। লিংকটি ২৪ ঘণ্টা কাজ করবে।\n\nআপনি অ্যাকাউন্ট না খুলে থাকলে এই ইমেইলটি উপেক্ষা করুন।`
-            : `Welcome to Nirdeshona Web${user.name ? `, ${user.name}` : ""}! Confirm your email to activate your account. The link works for 24 hours.\n\nIf you didn't sign up, you can ignore this email.`,
-          cta: { label: bn ? "ইমেইল নিশ্চিত করুন" : "Confirm email", url },
+          subject: "Confirm your email address",
+          heading: user.name ? `Welcome, ${user.name.split(" ")[0]}!` : "Confirm your email address",
+          body: `Confirm your email address to finish setting up your ${site.legalName} account. The link works for 24 hours.`,
+          cta: { label: "Confirm email address", url },
+          footnote: "Didn't create an account? You can ignore this email.",
         });
       },
     },
@@ -156,17 +146,15 @@ function createAuth() {
         expiresIn: 10 * 60,
         allowedAttempts: 5,
         disableSignUp: true,
-        async sendVerificationOTP({ email, otp, type }, ctx) {
+        async sendVerificationOTP({ email, otp, type }) {
           if (type !== "forget-password") return;
-          const bn = localeOf(ctx?.request) === "bn";
-          // The code stays in English digits: it is typed into the form.
           await sendEmail({
             to: email,
-            subject: bn ? `পাসওয়ার্ড রিসেট কোড: ${otp}` : `Your password reset code: ${otp}`,
-            heading: bn ? "পাসওয়ার্ড রিসেট কোড" : "Password reset code",
-            body: bn
-              ? `আপনার যাচাই কোড: ${otp}\n\nকোডটি ১০ মিনিট কাজ করবে। আপনি অনুরোধ না করে থাকলে এই ইমেইলটি উপেক্ষা করুন; আপনার পাসওয়ার্ড বদলাবে না।`
-              : `Your verification code: ${otp}\n\nThe code works for 10 minutes. If you didn't ask for it, ignore this email; your password won't change.`,
+            subject: `${otp} is your password reset code`,
+            heading: "Reset your password",
+            body: "Enter this code on the reset page to choose a new password. It works for 10 minutes.",
+            code: otp,
+            footnote: "Didn't ask to reset your password? Ignore this email. Your password won't change.",
           });
         },
       }),

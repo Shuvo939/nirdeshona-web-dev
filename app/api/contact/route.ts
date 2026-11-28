@@ -268,7 +268,7 @@ async function handleContact(request: Request) {
       sendEmail({
         to: email,
         replyTo: adminEmail || site.email,
-        subject: "We received your message — Nirdeshona Web",
+        subject: `We received your message — ${site.legalName}`,
         heading: `Thanks, ${name.split(" ")[0]}!`,
         body: `We've received your message and will reply within 24 hours.\n\nHere's a copy of what you sent:\n\n${message}`,
         cta: { label: "See our work while you wait", url: `${site.url}/projects` },

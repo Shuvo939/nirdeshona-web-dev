@@ -39,7 +39,7 @@ async function afterLinked(rows: { client_id: string; user_id: string }[], notif
     if (notifyByEmail && info.email) {
       await sendEmail({
         to: info.email,
-        subject: `Your ${site.name} client portal is ready`,
+        subject: `Your ${site.legalName} client portal is ready`,
         heading: `Welcome${info.full_name ? `, ${info.full_name}` : ""}!`,
         body: `Your account is now linked to ${info.client_name}. In the client portal you can follow project progress, open support tickets and talk to our team.`,
         cta: { label: "Open client portal", url: `${site.url}/client` },

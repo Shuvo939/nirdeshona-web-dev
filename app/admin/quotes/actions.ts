@@ -53,7 +53,7 @@ export async function sendQuoteEmail(id: string, _prev: QuoteEmailState, formDat
     body,
     replyTo,
     cta: {
-      label: q.locale === "bn" ? "উত্তর দিন" : "Reply",
+      label: "Reply",
       url: `mailto:${replyTo}?subject=${encodeURIComponent(`Re: ${subject}`)}`,
     },
   });
