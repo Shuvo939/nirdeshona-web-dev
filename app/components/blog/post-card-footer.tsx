@@ -1,4 +1,4 @@
-import { MessageCircle, ThumbsUp } from "lucide-react";
+import { Eye, MessageCircle, ThumbsUp } from "lucide-react";
 
 import { sql } from "@/lib/db";
 import { getI18n } from "@/lib/i18n/server";
@@ -9,6 +9,7 @@ export type PostCardStats = {
   published_at: string | Date | null;
   comment_count: number;
   reaction_count: number;
+  views_count?: number | null;
   top_reactions: string[] | null;
   reading_minutes?: number;
 };
@@ -44,7 +45,14 @@ export default async function PostCardFooter({ post }: { post: PostCardStats }) 
         </span>
       </div>
 
-      <div className="flex shrink-0 items-center gap-3 text-xs text-neutral-500">
+      <div className="flex shrink-0 items-center gap-2.5 text-xs text-neutral-500 sm:gap-3">
+        {post.views_count != null && (
+          <span className="inline-flex items-center gap-1" title={L(`${post.views_count} views`, `${stat(Number(post.views_count))} বার পঠিত`)}>
+            <Eye className="h-3.5 w-3.5" aria-hidden />
+            <span className="sr-only">{L("Views", "পঠিত")}:</span>
+            {stat(Number(post.views_count))}
+          </span>
+        )}
         <span
           className="inline-flex items-center gap-1"
           title={L(`${post.reaction_count} reactions`, `${stat(post.reaction_count)}টি রিঅ্যাকশন`)}
@@ -66,6 +74,7 @@ export default async function PostCardFooter({ post }: { post: PostCardStats }) 
 /** Columns every post card query selects (expects posts as `p`, profiles joined as `pr`). */
 export const postCardStats = () => sql`
   pr.full_name as author_name, pr.avatar_url as author_avatar,
+  p.views_count::int as views_count,
   (select count(*)::int from comments c where c.post_id = p.id and c.status = 'visible') as comment_count,
   (select count(*)::int from post_reactions r where r.post_id = p.id) as reaction_count,
   (select array_agg(t.reaction_type order by t.n desc) from (

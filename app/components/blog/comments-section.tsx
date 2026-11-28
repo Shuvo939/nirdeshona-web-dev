@@ -6,8 +6,8 @@ import { useI18n } from "@/lib/i18n/client";
 import Link from "@/app/components/locale-link";
 import LoginLink from "@/app/components/auth/login-link";
 import { useLoginPrompt } from "@/app/components/auth/auth-context";
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { ChevronDown, EyeOff, Flag, Link2, Loader2, MessageCircle, MoreVertical, Pencil, SendHorizonal, ShieldCheck, ThumbsUp, Trash2 } from "lucide-react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { ChevronDown, EyeOff, Flag, Link2, Loader2, MoreVertical, Pencil, SendHorizonal, ShieldCheck, ThumbsUp, Trash2 } from "lucide-react";
 
 import ConfirmDialog from "@/app/components/confirm-dialog";
 import type { CommentNode, ReactionType } from "@/lib/comments";
@@ -42,8 +42,13 @@ function Avatar({ name, url, size = "h-10 w-10" }: { name: string | null; url: s
   );
 }
 
-// Render @mentions in bold and URLs as links, keeping everything else as plain text.
+// Names of the people in this thread, for turning "@Name" into a profile link.
+const PeopleContext = createContext<Map<string, string>>(new Map());
+const nameKey = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase();
+
+// Render @mentions (linked to the person's profile when we know them) and URLs as links.
 function RichText({ text }: { text: string }) {
+  const people = useContext(PeopleContext);
   const parts = text.split(/(https?:\/\/[^\s]+|@[\p{L}\p{N}_.\- ]{1,40}?(?=\s|$|[,:!?]))/u);
   return (
     <>
@@ -56,7 +61,12 @@ function RichText({ text }: { text: string }) {
           );
         }
         if (part.startsWith("@") && i % 2 === 1) {
-          return (
+          const id = people.get(nameKey(part.slice(1)));
+          return id ? (
+            <Link key={i} href={`/members/${id}`} className="font-semibold text-neutral-950 hover:underline">
+              {part}
+            </Link>
+          ) : (
             <span key={i} className="font-semibold text-neutral-950">
               {part}
             </span>
@@ -353,12 +363,16 @@ function CommentItem({
         highlighted ? "-mx-2 bg-amber-50 px-2 py-1.5 ring-1 ring-amber-200" : ""
       }`}
     >
-      <Avatar name={comment.full_name} url={comment.avatar_url} size={isReply ? "h-8 w-8" : "h-10 w-10"} />
+      <Link href={`/members/${comment.user_id}`} aria-hidden tabIndex={-1} className="shrink-0 rounded-full">
+        <Avatar name={comment.full_name} url={comment.avatar_url} size={isReply ? "h-8 w-8" : "h-10 w-10"} />
+      </Link>
       <div className="min-w-0 flex-1">
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
-              <span className="truncate text-sm font-semibold leading-5 text-neutral-950">{comment.full_name || L("Member", "সদস্য")}</span>
+              <Link href={`/members/${comment.user_id}`} className="truncate text-sm font-semibold leading-5 text-neutral-950 hover:underline">
+                {comment.full_name || L("Member", "সদস্য")}
+              </Link>
               {isAuthor && (
                 <span className="rounded bg-neutral-100 px-1.5 py-px text-[11px] font-medium text-neutral-600">{L("Author", "লেখক")}</span>
               )}
@@ -440,11 +454,10 @@ function CommentItem({
             <button
               type="button"
               onClick={() => onReply(comment)}
-              aria-label={L("Reply", "উত্তর দিন")}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full px-2 text-[13px] font-semibold text-neutral-600 transition hover:bg-neutral-100"
+              className="inline-flex h-8 items-center rounded-full px-2.5 text-[13px] font-semibold text-neutral-600 transition hover:bg-neutral-100 hover:text-neutral-950"
             >
-              <MessageCircle className="h-[18px] w-[18px]" strokeWidth={1.8} />
-              {replyCount > 0 && <span>{stat(replyCount)}</span>}
+              {L("Reply", "উত্তর দিন")}
+              {replyCount > 0 && <span className="sr-only">{L(` (${replyCount} replies)`, ` (${stat(replyCount)}টি উত্তর)`)}</span>}
             </button>
             <span className="flex-1" />
             <ReactionSummary comment={comment} />
@@ -544,6 +557,13 @@ export default function CommentsSection({
     return { roots, replies };
   }, [comments, sort, postAuthorId]);
 
+  // "@Name" in a comment links to that person's profile when they took part here.
+  const people = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const c of comments) if (c.full_name && !map.has(nameKey(c.full_name))) map.set(nameKey(c.full_name), c.user_id);
+    return map;
+  }, [comments]);
+
   // parentId: the comment being replied to (server attaches it to the thread root);
   // rootId: where the optimistic copy is shown.
   async function submit(text: string, parentId: string | null, rootId: string | null = parentId) {
@@ -642,7 +662,8 @@ export default function CommentsSection({
   function startReply(c: CommentNode) {
     if (!viewer) return void openLogin({ reason: L("Log in to reply.", "উত্তর দিতে লগইন করুন।") });
     const rootId = c.parent_id ?? c.id;
-    const mention = c.user_id !== viewer.id && c.parent_id ? `@${c.full_name ?? L("Member", "সদস্য")} ` : null;
+    // Mention whoever is being answered (the thread's first comment too), except yourself.
+    const mention = c.user_id !== viewer.id && c.full_name ? `@${c.full_name} ` : null;
     setExpanded((e) => ({ ...e, [rootId]: true }));
     setReplyTo({ rootId, targetId: c.id, mention, key: Date.now() });
   }
@@ -650,6 +671,7 @@ export default function CommentsSection({
   const total = comments.filter((c) => !c.id.startsWith("temp-")).length;
 
   return (
+    <PeopleContext.Provider value={people}>
     <section id="comments" className="mt-8 scroll-mt-24">
       {/* The count already shows in the reactions bar above; keep a heading for screen readers only. */}
       <h2 className="sr-only">
@@ -811,6 +833,7 @@ export default function CommentsSection({
         </div>
       )}
     </section>
+    </PeopleContext.Provider>
   );
 }
 

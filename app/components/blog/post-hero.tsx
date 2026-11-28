@@ -1,3 +1,4 @@
+import Link from "@/app/components/locale-link";
 import { Eye, MessageCircle } from "lucide-react";
 import BlueprintBackdrop from "@/app/components/blueprint-backdrop";
 
@@ -56,7 +57,13 @@ export default async function PostHero({ post, commentCount }: { post: Post; com
               </span>
             )}
             <div className="min-w-0">
-              <p className="truncate text-[15px] font-semibold text-neutral-950">{author}</p>
+              {post.author_id ? (
+                <Link href={`/members/${post.author_id}`} className="block truncate text-[15px] font-semibold text-neutral-950 hover:underline">
+                  {author}
+                </Link>
+              ) : (
+                <p className="truncate text-[15px] font-semibold text-neutral-950">{author}</p>
+              )}
               <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-sm text-neutral-500">
                 <time dateTime={new Date(published).toISOString()}>{date(published, { day: "numeric", month: "short", year: "numeric" })}</time>
                 <span aria-hidden>·</span>

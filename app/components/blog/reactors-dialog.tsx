@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { BadgeCheck, X } from "lucide-react";
 
+import Link from "@/app/components/locale-link";
+
 import type { ReactionType } from "@/lib/comments";
 import Portal, { useScrollLock, useVisibleHeight } from "@/app/components/ui/portal";
 import { useI18n } from "@/lib/i18n/client";
@@ -108,7 +110,8 @@ export default function ReactorsDialog({
             <li className="px-3 py-8 text-center text-sm text-neutral-500">{L("No reactions yet.", "এখনো কোনো রিঅ্যাকশন নেই।")}</li>
           ) : (
             shown.map((r) => (
-              <li key={r.user_id} className="flex items-center gap-3 rounded-2xl px-3 py-2 hover:bg-neutral-50">
+              <li key={r.user_id}>
+                <Link href={`/members/${r.user_id}`} onClick={onClose} className="flex items-center gap-3 rounded-2xl px-3 py-2 hover:bg-neutral-50">
                 <span className="relative shrink-0">
                   <span className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-neutral-950 text-xs font-bold text-white">
                     {r.avatar_url ? (
@@ -129,6 +132,7 @@ export default function ReactorsDialog({
                   <span className="truncate">{r.name}</span>
                   {r.is_staff && <BadgeCheck className="h-4 w-4 shrink-0 text-sky-600" aria-label={L("Nirdeshona team", "নির্দেশনা টিম")} />}
                 </span>
+                </Link>
               </li>
             ))
           )}
