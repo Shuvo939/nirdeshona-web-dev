@@ -27,6 +27,8 @@ export default function SubmitButton({
   "aria-label"?: string;
   name?: string;
   value?: string;
+  /** A different server action for this button (e.g. "Dismiss" next to "Resolve"). */
+  formAction?: (formData: FormData) => void | Promise<void>;
 }) {
   const { pending } = useFormStatus();
   return (

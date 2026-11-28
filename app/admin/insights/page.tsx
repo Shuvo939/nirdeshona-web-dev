@@ -199,7 +199,7 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
     `,
     () => sql`
       select
-        (select count(*) from comment_reports where resolved_at is null)::int as open_reports,
+        (select count(*) from reports where status = 'open')::int as open_reports,
         (select count(*) from comments where status <> 'visible')::int as hidden_comments,
         (select count(*) from captcha_used where used_at > now() - interval '24 hours')::int as captcha_24h
     `,
@@ -402,7 +402,7 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
         <Stat label="First reply time" value={hours(ticketTiming.first_response_h)} hint="avg, tickets of last 90 days" />
         <Stat label="Time to resolve" value={hours(ticketTiming.resolve_h)} hint="avg, resolved / closed" />
         <Stat label="Files on R2" value={fmt(storage.reduce((a: number, r: Row) => a + n(r.n), 0))} hint={`${bytes(storageBytes)} · ${fmt(projectMedia.n)} project images`} />
-        <Stat label="Moderation" value={fmt(moderation.open_reports)} hint={`open reports · ${fmt(moderation.hidden_comments)} hidden comments`} href="/admin/comments" />
+        <Stat label="Moderation" value={fmt(moderation.open_reports)} hint={`open reports · ${fmt(moderation.hidden_comments)} hidden comments`} href="/admin/reports" />
       </div>
       <div className="grid gap-4 lg:grid-cols-3">
         <Card title="Tickets by status">

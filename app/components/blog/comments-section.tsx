@@ -12,7 +12,9 @@ import { ChevronDown, EyeOff, Flag, Link2, Loader2, MoreVertical, Pencil, SendHo
 import ConfirmDialog from "@/app/components/confirm-dialog";
 import type { CommentNode, ReactionType } from "@/lib/comments";
 
-import { addComment, deleteComment, editComment, hideComment, reportComment, setCommentReaction } from "./community-actions";
+import ReportDialog from "@/app/components/report/report-dialog";
+
+import { addComment, deleteComment, editComment, hideComment, setCommentReaction } from "./community-actions";
 import { REACTION_META, REACTION_ORDER, reactionLabel } from "./reaction-meta";
 import ReactorsDialog from "./reactors-dialog";
 import ReactionIcon from "./reaction-icon";
@@ -433,6 +435,13 @@ function CommentItem({
         </div>
 
         <p className="mt-1 whitespace-pre-wrap break-words text-[15px] leading-6 text-neutral-900">
+          {comment.mention_user_id && (
+            <>
+              <Link href={`/members/${comment.mention_user_id}`} className="font-semibold text-neutral-950 hover:underline">
+                @{comment.mention_name || L("Member", "সদস্য")}
+              </Link>{" "}
+            </>
+          )}
           <RichText text={comment.content} />
         </p>
 
@@ -507,7 +516,13 @@ export default function CommentsSection({
   const openLogin = useLoginPrompt();
   const [comments, setComments] = useState(initialComments);
   const [sort, setSort] = useState<Sort>("relevant");
-  const [replyTo, setReplyTo] = useState<{ rootId: string; targetId: string; mention: string | null; key: number } | null>(null);
+  const [replyTo, setReplyTo] = useState<{
+    rootId: string;
+    targetId: string;
+    /** Who is being answered; added as "@Name" when the reply is published. */
+    mention: { id: string; name: string } | null;
+    key: number;
+  } | null>(null);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [visibleRoots, setVisibleRoots] = useState(10);
   const [highlight, setHighlight] = useState<string | null>(null);
@@ -566,7 +581,7 @@ export default function CommentsSection({
 
   // parentId: the comment being replied to (server attaches it to the thread root);
   // rootId: where the optimistic copy is shown.
-  async function submit(text: string, parentId: string | null, rootId: string | null = parentId) {
+  async function submit(text: string, parentId: string | null, rootId: string | null = parentId, mention: { id: string; name: string } | null = null) {
     if (!viewer) return false;
     const tempId = `temp-${crypto.randomUUID()}`;
     const optimistic: CommentNode = {
@@ -576,6 +591,8 @@ export default function CommentsSection({
       created_at: new Date().toISOString(),
       edited_at: null,
       user_id: viewer.id,
+      mention_user_id: mention?.id ?? null,
+      mention_name: mention?.name ?? null,
       full_name: viewer.name,
       avatar_url: viewer.avatarUrl,
       role: viewer.isAdmin ? "ADMIN" : "USER",
@@ -662,8 +679,9 @@ export default function CommentsSection({
   function startReply(c: CommentNode) {
     if (!viewer) return void openLogin({ reason: L("Log in to reply.", "উত্তর দিতে লগইন করুন।") });
     const rootId = c.parent_id ?? c.id;
-    // Mention whoever is being answered (the thread's first comment too), except yourself.
-    const mention = c.user_id !== viewer.id && c.full_name ? `@${c.full_name} ` : null;
+    // Whoever is being answered (the thread's first comment too) is mentioned
+    // automatically when the reply is published — not typed into the box.
+    const mention = c.user_id !== viewer.id ? { id: c.user_id, name: c.full_name ?? L("Member", "সদস্য") } : null;
     setExpanded((e) => ({ ...e, [rootId]: true }));
     setReplyTo({ rootId, targetId: c.id, mention, key: Date.now() });
   }
@@ -771,11 +789,14 @@ export default function CommentsSection({
                         viewer={viewer}
                         compact
                         autoFocus
-                        initial={replyTo.mention ?? ""}
-                        placeholder={L(`Reply to ${root.full_name ?? "this comment"}…`, `${root.full_name ?? "এই মন্তব্যের"}-কে উত্তর দিন…`)}
+                        placeholder={
+                          replyTo.mention
+                            ? L(`Reply to ${replyTo.mention.name}…`, `${replyTo.mention.name}-কে উত্তর দিন…`)
+                            : L("Write a reply…", "উত্তর লিখুন…")
+                        }
                         onCancel={() => setReplyTo(null)}
                         onSubmit={async (t) => {
-                          const ok = await submit(t, replyTo.targetId, root.id);
+                          const ok = await submit(t, replyTo.targetId, root.id, replyTo.mention);
                           if (ok) setReplyTo(null);
                           return ok;
                         }}
@@ -818,11 +839,12 @@ export default function CommentsSection({
 
       {reporting && (
         <ReportDialog
-          onCancel={() => setReporting(null)}
-          onSubmit={async (reason) => {
-            const res = await reportComment(reporting.id, reason);
+          target="comment"
+          targetId={reporting.id}
+          onClose={() => setReporting(null)}
+          onDone={() => {
             setReporting(null);
-            flash(res.ok ? L("Thanks — our team will review this comment.", "ধন্যবাদ — আমাদের টিম মন্তব্যটি দেখবে।") : res.error);
+            flash(L("Thanks — our team will review this comment.", "ধন্যবাদ — আমাদের টিম মন্তব্যটি দেখবে।"));
           }}
         />
       )}
@@ -834,52 +856,5 @@ export default function CommentsSection({
       )}
     </section>
     </PeopleContext.Provider>
-  );
-}
-
-const REPORT_REASONS: [string, string][] = [
-  ["Spam or advertising", "স্প্যাম বা বিজ্ঞাপন"],
-  ["Harassment or hate", "হয়রানি বা বিদ্বেষ"],
-  ["False information", "ভুল তথ্য"],
-  ["Off-topic", "অপ্রাসঙ্গিক"],
-  ["Something else", "অন্য কিছু"],
-];
-
-function ReportDialog({ onCancel, onSubmit }: { onCancel: () => void; onSubmit: (reason: string) => Promise<void> }) {
-  const { L } = useI18n();
-  const [reason, setReason] = useState(REPORT_REASONS[0][0]);
-  const [busy, setBusy] = useState(false);
-  return (
-    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-scrim/45 p-4 backdrop-blur-sm" onClick={onCancel}>
-      <div role="dialog" aria-modal="true" className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <h2 className="text-lg font-semibold text-neutral-950">{L("Report comment", "মন্তব্য রিপোর্ট করুন")}</h2>
-        <p className="mt-1 text-sm text-neutral-500">{L("Why are you reporting this?", "কেন রিপোর্ট করছেন?")}</p>
-        <div className="mt-4 flex flex-col gap-1.5">
-          {REPORT_REASONS.map(([r, bn]) => (
-            <label key={r} className="flex cursor-pointer items-center gap-3 rounded-xl border border-neutral-200 px-3 py-2.5 text-sm has-[:checked]:border-neutral-950 has-[:checked]:bg-neutral-50">
-              <input type="radio" name="reason" checked={reason === r} onChange={() => setReason(r)} className="accent-neutral-950" />
-              {L(r, bn)}
-            </label>
-          ))}
-        </div>
-        <div className="mt-6 flex justify-end gap-2">
-          <button type="button" onClick={onCancel} className="h-10 rounded-xl border border-neutral-200 px-4 text-sm font-medium hover:bg-neutral-50">
-            {L("Cancel", "বাতিল")}
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={async () => {
-              setBusy(true);
-              await onSubmit(reason);
-            }}
-            className="inline-flex h-10 items-center gap-2 rounded-xl bg-neutral-950 px-4 text-sm font-semibold text-white hover:bg-neutral-800 disabled:opacity-60"
-          >
-            {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-            {L("Report", "রিপোর্ট")}
-          </button>
-        </div>
-      </div>
-    </div>
   );
 }

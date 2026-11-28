@@ -40,7 +40,7 @@ export default async function AdminOverviewPage() {
         (select count(*)::int from support_tickets where status in ('OPEN','IN_PROGRESS')) as open_tickets,
         (select count(*)::int from support_tickets where status in ('OPEN','IN_PROGRESS') and priority in ('HIGH','URGENT')) as urgent_tickets,
         (select count(*)::int from contact_requests where status = 'new') as new_contacts,
-        (select count(distinct comment_id)::int from comment_reports where resolved_at is null) as reports,
+        (select count(*)::int from reports where status = 'open') as reports,
         (select coalesce(sum(views_count), 0)::int from posts) as views
     `,
     sql`
@@ -74,7 +74,7 @@ export default async function AdminOverviewPage() {
   const attention = [
     { label: "Open support tickets", sub: c.urgent_tickets ? `${c.urgent_tickets} high or urgent` : "Waiting on the team", value: c.open_tickets, href: "/admin/tickets", icon: ClipboardList },
     { label: "New contact requests", sub: "Unreviewed project inquiries", value: c.new_contacts, href: "/admin/contacts", icon: MessageSquareText },
-    { label: "Reported comments", sub: "Need moderation", value: c.reports, href: "/admin/comments?f=reported", icon: Flag },
+    { label: "Open reports", sub: "Need a look", value: c.reports, href: "/admin/reports", icon: Flag },
   ];
 
   return (

@@ -1,6 +1,6 @@
 "use client";
 
-import { AtSign, Bell, FileText, Heart, KeyRound, LifeBuoy, Mail, MessageCircle, Reply } from "lucide-react";
+import { AtSign, Bell, FileText, Flag, Heart, KeyRound, LifeBuoy, Mail, MessageCircle, Reply } from "lucide-react";
 
 import { timeAgo } from "@/lib/i18n/config";
 import { useI18n } from "@/lib/i18n/client";
@@ -14,11 +14,16 @@ export type NotificationRow = {
   link: string | null;
   read_at: string | null;
   created_at: string;
+  group_count?: number | null;
+  actor_name?: string | null;
+  actor_avatar?: string | null;
 };
 
 const KIND_STYLE: Record<NotificationKind, { icon: typeof Bell; className: string }> = {
   comment: { icon: MessageCircle, className: "bg-sky-100 text-sky-700" },
   reply: { icon: Reply, className: "bg-sky-100 text-sky-700" },
+  mention: { icon: AtSign, className: "bg-sky-100 text-sky-700" },
+  report: { icon: Flag, className: "bg-red-100 text-red-600" },
   reaction: { icon: Heart, className: "bg-rose-100 text-rose-600" },
   ticket: { icon: LifeBuoy, className: "bg-amber-100 text-amber-700" },
   access: { icon: KeyRound, className: "bg-emerald-100 text-emerald-700" },
@@ -58,9 +63,26 @@ export default function NotificationItem({
             : "border-neutral-200 bg-white hover:border-neutral-300 hover:shadow-sm"
       }`}
     >
-      <span className={`flex shrink-0 items-center justify-center rounded-full ${compact ? "h-9 w-9" : "h-10 w-10"} ${className}`}>
-        <Icon className="h-4 w-4" />
-      </span>
+      {item.actor_name || item.actor_avatar ? (
+        // The person who did it, with the kind of notification as a small badge.
+        <span className={`relative shrink-0 ${compact ? "h-9 w-9" : "h-10 w-10"}`}>
+          <span className="flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-neutral-950 text-xs font-semibold text-white">
+            {item.actor_avatar ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={item.actor_avatar} alt="" loading="lazy" className="h-full w-full object-cover" />
+            ) : (
+              (item.actor_name || "?").trim().charAt(0).toUpperCase()
+            )}
+          </span>
+          <span className={`absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full ring-2 ring-white ${className}`}>
+            <Icon className="h-2.5 w-2.5" />
+          </span>
+        </span>
+      ) : (
+        <span className={`flex shrink-0 items-center justify-center rounded-full ${compact ? "h-9 w-9" : "h-10 w-10"} ${className}`}>
+          <Icon className="h-4 w-4" />
+        </span>
+      )}
       <span className="min-w-0 flex-1">
         <span className={`block text-sm leading-5 ${unread ? "font-semibold text-neutral-950" : "font-medium text-neutral-800"}`}>{n.title}</span>
         {n.message && <span className="mt-0.5 line-clamp-2 block text-xs leading-5 text-neutral-500">{n.message}</span>}

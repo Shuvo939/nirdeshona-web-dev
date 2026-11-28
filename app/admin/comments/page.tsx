@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { REASON_LABEL, type ReportReason } from "@/lib/report-reasons";
 import { CheckCircle2, ExternalLink, Eye, EyeOff, Flag, MessageCircle, ThumbsUp, Trash2 } from "lucide-react";
 
 import ConfirmButton from "@/app/components/confirm-button";
@@ -24,7 +25,7 @@ export default async function AdminCommentsPage({ searchParams }: { searchParams
   const where = sql`
     (${filter} <> 'all' or c.status = 'visible')
     and (${filter} <> 'hidden' or c.status = 'hidden')
-    and (${filter} <> 'reported' or exists (select 1 from comment_reports r where r.comment_id = c.id and r.resolved_at is null))
+    and (${filter} <> 'reported' or exists (select 1 from reports r where r.target_type = 'comment' and r.target_id = c.id and r.status = 'open'))
     and (${pattern}::text is null or c.content ilike ${pattern} or p.full_name ilike ${pattern} or po.title ilike ${pattern})
   `;
 
@@ -34,8 +35,8 @@ export default async function AdminCommentsPage({ searchParams }: { searchParams
              p.full_name, p.avatar_url, p.is_banned, u.email, po.slug, po.title,
              (select count(*)::int from comment_likes l where l.comment_id = c.id) as likes,
              (select count(*)::int from comments r where r.parent_id = c.id) as replies,
-             (select coalesce(json_agg(json_build_object('reason', r.reason, 'at', r.created_at)), '[]'::json)
-                from comment_reports r where r.comment_id = c.id and r.resolved_at is null) as reports
+             (select coalesce(json_agg(json_build_object('reason', r.reason, 'details', r.details, 'at', r.created_at)), '[]'::json)
+                from reports r where r.target_type = 'comment' and r.target_id = c.id and r.status = 'open') as reports
       from comments c
       join profiles p on p.id = c.user_id
       left join users u on u.id = c.user_id
@@ -48,7 +49,7 @@ export default async function AdminCommentsPage({ searchParams }: { searchParams
     sql`
       select count(*) filter (where status = 'visible')::int as visible,
              count(*) filter (where status = 'hidden')::int as hidden,
-             (select count(distinct comment_id)::int from comment_reports where resolved_at is null) as reported
+             (select count(distinct target_id)::int from reports where target_type = 'comment' and status = 'open') as reported
       from comments
     `,
   ]);
@@ -109,7 +110,7 @@ export default async function AdminCommentsPage({ searchParams }: { searchParams
                       <p className="flex items-center gap-1.5 font-semibold">
                         <Flag className="h-3.5 w-3.5" /> Reported {c.reports.length} time{c.reports.length === 1 ? "" : "s"}
                       </p>
-                      <p className="mt-0.5">{[...new Set(c.reports.map((r: { reason: string }) => r.reason))].join(" · ")}</p>
+                      <p className="mt-0.5">{[...new Set(c.reports.map((r: { reason: ReportReason; details: string | null }) => r.details || REASON_LABEL[r.reason]?.en || r.reason))].join(" · ")}</p>
                     </div>
                   )}
 
