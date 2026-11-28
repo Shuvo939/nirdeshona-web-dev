@@ -103,8 +103,6 @@ export default async function MemberPage({ params }: Params) {
                 target="user"
                 targetId={member.id}
                 label={L("Report member", "সদস্যকে রিপোর্ট করুন")}
-                className="inline-flex items-center gap-1.5 text-xs text-neutral-400 transition hover:text-neutral-700"
-                iconClassName="h-3.5 w-3.5"
               />
             </div>
           )}

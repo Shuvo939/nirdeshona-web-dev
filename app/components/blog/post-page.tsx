@@ -1,6 +1,6 @@
 import { getSessionUser } from "@/lib/auth/session";
 import MarkReadOnView from "@/app/components/notifications/mark-read-on-view";
-import ReportButton from "@/app/components/report/report-button";
+import { ReportStrip } from "@/app/components/report/report-button";
 import { getPostComments, getPostReactionSummary } from "@/lib/comments";
 import { sql } from "@/lib/db";
 import { getI18n } from "@/lib/i18n/server";
@@ -51,8 +51,13 @@ export default async function PostPage({ post, tags }: { post: Post; tags: Tag[]
           )}
           <PostContent post={post} />
           {user?.id !== post.author_id && (
-            <div className="mt-8 flex justify-end">
-              <ReportButton target="post" targetId={post.id} label={L("Report this article", "লেখাটি রিপোর্ট করুন")} className="inline-flex items-center gap-1.5 text-xs text-neutral-400 transition hover:text-neutral-700" iconClassName="h-3.5 w-3.5" />
+            <div className="mt-10">
+              <ReportStrip
+                target="post"
+                targetId={post.id}
+                text={L("Spotted a mistake or something that shouldn't be here?", "লেখায় ভুল বা আপত্তিকর কিছু চোখে পড়েছে?")}
+                label={L("Report", "রিপোর্ট করুন")}
+              />
             </div>
           )}
 

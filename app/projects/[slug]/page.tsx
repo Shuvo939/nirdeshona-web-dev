@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import ReportButton from "@/app/components/report/report-button";
+import { ReportStrip } from "@/app/components/report/report-button";
 import Breadcrumbs from "@/app/components/breadcrumbs";
 import Link from "@/app/components/locale-link";
 import { notFound } from "next/navigation";
@@ -460,13 +460,12 @@ export default async function ProjectDetailsPage({ params }: Props) {
         </nav>
       )}
 
-      <div className="mx-auto flex max-w-7xl justify-end px-4 pt-10 sm:px-6 lg:px-8">
-        <ReportButton
+      <div className="mx-auto max-w-7xl px-4 pt-10 sm:px-6 lg:px-8">
+        <ReportStrip
           target="project"
           targetId={project.id}
-          label={L("Report a problem with this project", "এই প্রজেক্টে সমস্যা জানান")}
-          className="inline-flex items-center gap-1.5 text-xs text-neutral-400 transition hover:text-neutral-700"
-          iconClassName="h-3.5 w-3.5"
+          text={L("Wrong details, a broken link, or something that shouldn't be shown?", "ভুল তথ্য, কাজ না করা লিংক, বা দেখানো উচিত নয় এমন কিছু?")}
+          label={L("Report", "রিপোর্ট করুন")}
         />
       </div>
 

@@ -6,6 +6,7 @@ import { logActivity } from "@/lib/audit";
 import { requireAdmin } from "@/lib/auth/require-admin";
 import { sql } from "@/lib/db";
 import { refreshPublicContent } from "@/lib/public-cache";
+import { tellReporters } from "@/lib/reports";
 
 const UUID = /^[0-9a-f-]{36}$/i;
 
@@ -30,6 +31,7 @@ export async function setReportStatus(id: string, status: "open" | "resolved" | 
       entityId: id,
       summary: `${status === "open" ? "Reopened" : status === "resolved" ? "Resolved" : "Dismissed"} a ${row.target_type} report (${row.reason})`,
     });
+    if (status !== "open") await tellReporters([id], userId);
   }
   revalidatePath("/admin/reports");
   revalidatePath("/admin", "layout");
@@ -42,10 +44,12 @@ export async function hideReportedComment(reportId: string) {
   const [r] = await sql`select target_id from reports where id = ${reportId} and target_type = 'comment'`;
   if (!r) return;
   await sql`update comments set status = 'hidden', updated_at = now() where id = ${r.target_id}`;
-  await sql`
+  const closed = await sql`
     update reports set status = 'resolved', resolved_by = ${userId}, resolved_at = now()
     where target_type = 'comment' and target_id = ${r.target_id} and status = 'open'
+    returning id
   `;
+  await tellReporters(closed.map((x) => x.id as string), userId);
   await logActivity(userId, { action: "comment.hide", entity: "comment", entityId: r.target_id, summary: "Hid a reported comment" });
   revalidatePath("/admin/reports");
   revalidatePath("/admin", "layout");
@@ -59,10 +63,12 @@ export async function suspendReportedUser(reportId: string) {
   const [r] = await sql`select target_id from reports where id = ${reportId} and target_type = 'user'`;
   if (!r || r.target_id === userId) return;
   await sql`update profiles set is_banned = true where id = ${r.target_id} and role <> 'ADMIN'`;
-  await sql`
+  const closed = await sql`
     update reports set status = 'resolved', resolved_by = ${userId}, resolved_at = now()
     where target_type = 'user' and target_id = ${r.target_id} and status = 'open'
+    returning id
   `;
+  await tellReporters(closed.map((x) => x.id as string), userId);
   await logActivity(userId, { action: "user.suspend", entity: "user", entityId: r.target_id, summary: "Suspended a reported member" });
   revalidatePath("/admin/reports");
   revalidatePath("/admin", "layout");
