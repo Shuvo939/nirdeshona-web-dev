@@ -15,7 +15,7 @@ export type CommentNode = {
   my_reaction: ReactionType | null;
 };
 
-export const REACTIONS = ["like", "love", "helpful", "celebrate", "wow", "sad"] as const;
+export const REACTIONS = ["like", "love", "helpful", "haha", "wow", "sad"] as const;
 export type ReactionType = (typeof REACTIONS)[number];
 
 export async function getPostComments(postId: string, viewerId: string | null) {

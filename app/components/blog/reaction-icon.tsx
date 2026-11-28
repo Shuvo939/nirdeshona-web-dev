@@ -4,7 +4,7 @@ import type { ReactionType } from "@/lib/comments";
 
 /**
  * Round, filled reaction icons (the Facebook-style look): a gradient disc that
- * fills the whole circle with a white glyph, or a face for wow / sad.
+ * fills the whole circle with a white glyph, or a face for haha / wow / sad.
  * Pure SVG — crisp at any size and identical on every phone.
  */
 export default function ReactionIcon({ type, size = 20, className = "" }: { type: ReactionType; size?: number; className?: string }) {
@@ -24,10 +24,6 @@ export default function ReactionIcon({ type, size = 20, className = "" }: { type
         <linearGradient id={g("helpful")} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#3DDC97" />
           <stop offset="1" stopColor="#0E9F6E" />
-        </linearGradient>
-        <linearGradient id={g("celebrate")} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#B57BFF" />
-          <stop offset="1" stopColor="#7A3FE4" />
         </linearGradient>
         <linearGradient id={g("face")} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#FFDA6A" />
@@ -65,20 +61,18 @@ export default function ReactionIcon({ type, size = 20, className = "" }: { type
         </>
       )}
 
-      {type === "celebrate" && (
-        <>
-          <circle cx="20" cy="20" r="20" fill={`url(#${g("celebrate")})`} />
-          {/* party popper + confetti */}
-          <path fill="#fff" d="M10.5 30.6 15 17.4l8.6 8.6-13.1 4.6Z" />
-          <path fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" d="M21.5 11.2c.9 1.6.6 3.2-.7 4.6M26.6 18.7c1.5-1 3.2-1 4.6.2" />
-          <circle cx="25.4" cy="12.4" r="1.4" fill="#fff" />
-          <circle cx="29.4" cy="23.3" r="1.3" fill="#fff" />
-          <path fill="#fff" d="m28.9 13.6.6 1.5 1.5.6-1.5.6-.6 1.5-.6-1.5-1.5-.6 1.5-.6.6-1.5Z" />
-        </>
+      {(type === "haha" || type === "wow" || type === "sad") && (
+        <circle cx="20" cy="20" r="20" fill={`url(#${g("face")})`} />
       )}
 
-      {(type === "wow" || type === "sad") && (
-        <circle cx="20" cy="20" r="20" fill={`url(#${g("face")})`} />
+      {type === "haha" && (
+        <>
+          {/* squeezed-shut laughing eyes */}
+          <path fill="none" stroke="#3A2411" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" d="M10.6 13.2l4.6 2.8-4.6 2.8M29.4 13.2l-4.6 2.8 4.6 2.8" />
+          {/* wide open laughing mouth with tongue */}
+          <path fill="#6B3410" d="M9.6 22.6c0-.7.6-1.2 1.3-1.2h18.2c.7 0 1.3.5 1.3 1.2 0 5.8-4.7 10.4-10.4 10.4S9.6 28.4 9.6 22.6Z" />
+          <path fill="#F55065" d="M14.2 29.6c1.6-1.7 3.6-2.6 5.8-2.6s4.2.9 5.8 2.6c-1.6 1.4-3.6 2.2-5.8 2.2s-4.2-.8-5.8-2.2Z" />
+        </>
       )}
 
       {type === "wow" && (
