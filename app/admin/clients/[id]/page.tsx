@@ -32,7 +32,7 @@ export default async function AdminClientDetailPage({ params }: { params: Promis
       select p.id, p.full_name, p.avatar_url, p.role, u.email, cm.created_at
       from client_members cm
       join profiles p on p.id = cm.user_id
-      join auth.users u on u.id = p.id
+      join users u on u.id = p.id
       where cm.client_id = ${id}
       order by cm.created_at asc
     `,

@@ -2,7 +2,6 @@
 
 import Link from "@/app/components/locale-link";
 import { FormEvent, useState } from "react";
-import { useRouter } from "next/navigation";
 import {
   Check,
   Eye,
@@ -11,12 +10,11 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import Captcha, { type CaptchaValue } from "@/app/components/captcha";
-import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n/client";
 
 type Step = "email" | "otp" | "password" | "success";
 
-const OTP_LENGTH = 8;
+const OTP_LENGTH = 6;
 
 // Used on /forgot-password (signed out) and inside the account area at
 // /settings/password (signed in, email locked to the account's address).
@@ -27,7 +25,6 @@ export default function ForgotPasswordFlow({
   accountEmail?: string;
   initialCaptcha?: { token: string; image: string };
 }) {
-  const router = useRouter();
   const { L, lp, num, tm } = useI18n();
   const embedded = Boolean(accountEmail);
 
@@ -37,6 +34,9 @@ export default function ForgotPasswordFlow({
   const [captcha, setCaptcha] = useState<CaptchaValue>({ token: initialCaptcha?.token ?? "", answer: "" });
   const [captchaKey, setCaptchaKey] = useState(0);
   const [otp, setOtp] = useState("");
+  // The checked code is sent again with the new password.
+  const [verifiedOtp, setVerifiedOtp] = useState("");
+  const [resendTicket, setResendTicket] = useState<string | undefined>();
 
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -87,6 +87,7 @@ export default function ForgotPasswordFlow({
     }
 
     setEmail(trimmedEmail);
+    setResendTicket(result.resendTicket);
     setOtp("");
     setStep("otp");
     setLoading(false);
@@ -114,18 +115,15 @@ export default function ForgotPasswordFlow({
 
     setLoading(true);
 
-    const { error } = await createClient().auth.verifyOtp({
-      email: email.trim(),
-      token: cleanOtp,
-      type: "recovery",
-    });
+    const res = await postJson("/api/auth/recover/verify", { email: email.trim(), otp: cleanOtp });
 
-    if (error) {
-      setError(getAuthErrorMessage(error.message, L));
+    if (!res.ok) {
+      setError(tm(res.error) ?? L("This verification code is invalid or has expired. Please request a new code.", "যাচাই কোডটি ভুল বা মেয়াদোত্তীর্ণ। নতুন কোড চেয়ে নিন।"));
       setLoading(false);
       return;
     }
 
+    setVerifiedOtp(cleanOtp);
     setOtp("");
     setStep("password");
     setLoading(false);
@@ -141,14 +139,14 @@ export default function ForgotPasswordFlow({
     setError(null);
     setResending(true);
 
-    const { error } =
-      await createClient().auth.resetPasswordForEmail(email.trim());
+    const res = await postJson("/api/auth/recover", { email: email.trim(), resendTicket });
 
-    if (error) {
-      setError(getAuthErrorMessage(error.message, L));
+    if (!res.ok) {
+      setError(tm(res.error) ?? L("Couldn't send the code. Please try again.", "কোড পাঠানো যায়নি। আবার চেষ্টা করুন।"));
       setResending(false);
       return;
     }
+    if (res.data.resendTicket) setResendTicket(res.data.resendTicket);
 
     setOtp("");
     setResending(false);
@@ -179,12 +177,10 @@ export default function ForgotPasswordFlow({
 
     setLoading(true);
 
-    const { error } = await createClient().auth.updateUser({
-      password,
-    });
+    const res = await postJson("/api/auth/recover/reset", { email: email.trim(), otp: verifiedOtp, password });
 
-    if (error) {
-      setError(getAuthErrorMessage(error.message, L));
+    if (!res.ok) {
+      setError(tm(res.error) ?? L("Couldn't update the password. Please try again.", "পাসওয়ার্ড আপডেট করা যায়নি। আবার চেষ্টা করুন।"));
       setLoading(false);
       return;
     }
@@ -192,9 +188,9 @@ export default function ForgotPasswordFlow({
     setStep("success");
     setLoading(false);
 
+    // A full load: the header and every server component start from the new session.
     setTimeout(() => {
-      router.push(lp(embedded ? "/settings?password=updated" : "/account"));
-      router.refresh();
+      window.location.assign(lp(embedded ? "/settings?password=updated" : "/account"));
     }, 1500);
   }
 
@@ -340,10 +336,14 @@ export default function ForgotPasswordFlow({
                 </div>
 
                 <p className="mt-3 text-sm leading-6 text-neutral-500">
-                  Enter the {OTP_LENGTH}-digit code sent to{" "}
-                  <span className="font-medium text-neutral-800">
-                    {email}
-                  </span>
+                  {L(
+                    <>
+                      Enter the {OTP_LENGTH}-digit code sent to <span className="font-medium text-neutral-800">{email}</span>
+                    </>,
+                    <>
+                      <span className="font-medium text-neutral-800">{email}</span> ঠিকানায় পাঠানো {num(OTP_LENGTH)} অঙ্কের কোডটি লিখুন
+                    </>,
+                  )}
                 </p>
               </div>
 
@@ -642,40 +642,8 @@ function ErrorMessage({ message }: { message: string }) {
   );
 }
 
-/*
- * =========================================================
- * SUPABASE AUTH ERROR MESSAGES
- * =========================================================
- */
-
-function getAuthErrorMessage(message: string, L: <T>(en: T, bn: T) => T) {
-  const normalized = message.toLowerCase();
-
-  if (
-    normalized.includes("otp") &&
-    (normalized.includes("expired") ||
-      normalized.includes("invalid"))
-  ) {
-    return L("This verification code is invalid or has expired. Please request a new code.", "যাচাই কোডটি ভুল বা মেয়াদোত্তীর্ণ। নতুন কোড চেয়ে নিন।");
-  }
-
-  if (
-    normalized.includes("token") &&
-    normalized.includes("expired")
-  ) {
-    return L("This verification code has expired. Please request a new code.", "যাচাই কোডের মেয়াদ শেষ। নতুন কোড চেয়ে নিন।");
-  }
-
-  if (
-    normalized.includes("too many requests") ||
-    normalized.includes("rate limit")
-  ) {
-    return L("Too many requests. Please wait a moment before trying again.", "অনেক বেশি অনুরোধ। একটু অপেক্ষা করে আবার চেষ্টা করুন।");
-  }
-
-  if (normalized.includes("password")) {
-    return message;
-  }
-
-  return message;
+async function postJson(url: string, body: unknown) {
+  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+  const data = (await res?.json().catch(() => ({}))) ?? {};
+  return { ok: Boolean(res?.ok), error: (data.error as string | undefined) ?? null, data };
 }

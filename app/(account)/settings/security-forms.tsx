@@ -6,7 +6,11 @@ import { FormEvent, useState } from "react";
 import { useI18n } from "@/lib/i18n/client";
 import { CheckCircle2, Eye, EyeOff, Loader2 } from "lucide-react";
 
-import { createClient } from "@/lib/supabase/client";
+async function post(url: string, body: unknown) {
+  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+  const json = (await res?.json().catch(() => ({}))) ?? {};
+  return { ok: Boolean(res?.ok), error: (json.error as string | undefined) ?? null };
+}
 
 const inputClass =
   "h-11 w-full rounded-xl border border-neutral-200 bg-white px-3.5 text-sm text-neutral-900 outline-none transition focus:border-neutral-950 focus:ring-2 focus:ring-neutral-950/10";
@@ -28,16 +32,10 @@ export function PasswordForm({ email }: { email: string }) {
     if (next !== confirm) return setStatus({ type: "error", text: L("The new passwords don't match.", "নতুন পাসওয়ার্ড দুটি মেলেনি।") });
 
     setLoading(true);
-    const supabase = createClient();
-    // Re-authenticate first so a stolen session alone can't change the password.
-    const { error: reauthError } = await supabase.auth.signInWithPassword({ email, password: current });
-    if (reauthError) {
-      setLoading(false);
-      return setStatus({ type: "error", text: L("Your current password is incorrect.", "আপনার বর্তমান পাসওয়ার্ড সঠিক নয়।") });
-    }
-    const { error } = await supabase.auth.updateUser({ password: next });
+    // The server checks the current password first, so a stolen session alone can't change it.
+    const { ok, error } = await post("/api/account/password", { currentPassword: current, newPassword: next });
     setLoading(false);
-    if (error) return setStatus({ type: "error", text: tm(error.message) });
+    if (!ok) return setStatus({ type: "error", text: tm(error) ?? L("Couldn't update the password. Please try again.", "পাসওয়ার্ড আপডেট করা যায়নি। আবার চেষ্টা করুন।") });
     setCurrent("");
     setNext("");
     setConfirm("");
@@ -81,14 +79,17 @@ export function EmailForm({ email }: { email: string }) {
     if (nextEmail === email.toLowerCase()) return setStatus({ type: "error", text: L("That's already your email.", "এটি তো আপনার বর্তমান ইমেইল।") });
 
     setLoading(true);
-    const { error } = await createClient().auth.updateUser(
-      { email: nextEmail },
-      { emailRedirectTo: `${window.location.origin}/auth/callback?next=/settings` },
-    );
+    const { ok, error } = await post("/api/account/email", { email: nextEmail });
     setLoading(false);
-    if (error) return setStatus({ type: "error", text: tm(error.message) });
+    if (!ok) return setStatus({ type: "error", text: tm(error) ?? L("Couldn't start the email change. Please try again.", "ইমেইল বদলানো শুরু করা যায়নি। আবার চেষ্টা করুন।") });
     setValue("");
-    setStatus({ type: "ok", text: L("Check both inboxes to confirm the change.", "পরিবর্তন নিশ্চিত করতে দুটি ইনবক্সই দেখুন।") });
+    setStatus({
+      type: "ok",
+      text: L(
+        "Check your current inbox first, then the new one, to confirm the change.",
+        "পরিবর্তন নিশ্চিত করতে আগে বর্তমান ইমেইলের ইনবক্স, তারপর নতুন ইমেইলের ইনবক্স দেখুন।",
+      ),
+    });
   }
 
   return (

@@ -125,11 +125,11 @@ export async function addClientMember(clientId: string, _prev: FormState, formDa
 
   const matches = isEmail
     ? await sql`
-        select p.id, p.role, p.full_name, u.email from auth.users u join profiles p on p.id = u.id
+        select p.id, p.role, p.full_name, u.email from users u join profiles p on p.id = u.id
         where lower(u.email) = ${input} limit 1
       `
     : await sql`
-        select p.id, p.role, p.full_name, u.email from profiles p join auth.users u on u.id = p.id
+        select p.id, p.role, p.full_name, u.email from profiles p join users u on u.id = p.id
         where p.phone is not null and right(regexp_replace(p.phone, '\\D', '', 'g'), 10) = ${key}
         limit 2
       `;
@@ -190,7 +190,7 @@ export async function removeClientMember(clientId: string, userId: string) {
 export async function grantClientAccess(clientId: string, userId: string) {
   const { userId: actorId } = await requireAdmin();
   const [client] = await sql`select name from clients where id = ${clientId}`;
-  const [user] = await sql`select u.email, p.full_name, p.role from auth.users u join profiles p on p.id = u.id where u.id = ${userId}`;
+  const [user] = await sql`select u.email, p.full_name, p.role from users u join profiles p on p.id = u.id where u.id = ${userId}`;
   if (!client || !user) return;
   await sql`delete from client_member_blocks where client_id = ${clientId} and user_id = ${userId}`;
   await sql`insert into client_members (client_id, user_id) values (${clientId}, ${userId}) on conflict do nothing`;

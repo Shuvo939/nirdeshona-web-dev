@@ -72,7 +72,7 @@ async function adminRecipients() {
   const rows = await sql`
     select p.id, u.email
     from profiles p
-    join auth.users u on u.id = p.id
+    join users u on u.id = p.id
     where p.role = 'ADMIN'
   `;
   return rows as unknown as { id: string; email: string }[];
@@ -83,7 +83,7 @@ async function clientRecipients(clientId: string, excludeUserId: string) {
     select p.id, u.email
     from client_members cm
     join profiles p on p.id = cm.user_id
-    join auth.users u on u.id = p.id
+    join users u on u.id = p.id
     where cm.client_id = ${clientId} and p.id <> ${excludeUserId}
   `;
   return rows as unknown as { id: string; email: string }[];

@@ -1,9 +1,10 @@
+import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { friendlyAuthError } from "@/lib/auth/errors";
+import { authErrorCode, authErrorMessage } from "@/lib/auth/errors";
+import { getAuth } from "@/lib/auth/server";
 import { verifyCaptcha } from "@/lib/captcha";
-import { createClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 
@@ -23,14 +24,17 @@ export async function POST(request: Request) {
   const captcha = await verifyCaptcha(captchaToken, captchaAnswer);
   if (!captcha.ok) return NextResponse.json({ error: captcha.error, captcha: true }, { status: 400 });
 
-  const origin = new URL(request.url).origin;
-  const supabase = await createClient();
-  const { data, error } = await supabase.auth.signUp({
-    email,
-    password,
-    options: { data: { full_name: fullName }, emailRedirectTo: `${origin}/auth/callback?next=/account` },
-  });
-  if (error) return NextResponse.json({ error: friendlyAuthError(error.message) }, { status: 400 });
+  try {
+    // Sends the confirmation email; the account works after the link is opened.
+    await getAuth().api.signUpEmail({
+      body: { name: fullName, email, password, callbackURL: "/account" },
+      headers: await headers(),
+    });
+  } catch (error) {
+    const code = authErrorCode(error);
+    const status = code?.startsWith("USER_ALREADY_EXISTS") ? 409 : 400;
+    return NextResponse.json({ error: authErrorMessage(error, "Couldn't create the account. Please try again.") }, { status });
+  }
 
-  return NextResponse.json({ ok: true, needsConfirmation: Boolean(data.user && !data.session) });
+  return NextResponse.json({ ok: true, needsConfirmation: true });
 }

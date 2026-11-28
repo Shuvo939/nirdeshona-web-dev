@@ -1,14 +1,13 @@
-import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { DEFAULT_LOCALE, LOCALE_COOKIE, LOCALE_HEADER, isLocale, isUnlocalizedPath, type Locale } from "@/lib/i18n/config";
-import { REMEMBER_COOKIE, isPersistent, withRemember } from "@/lib/supabase/remember";
 
-// Retired: views are now counted without cookies (lib/posts/views.ts).
-// Remove it from browsers that still carry it.
-const OLD_VISITOR_COOKIE = "nirdeshona_visitor_id";
+// Retired cookies, removed from browsers that still carry them:
+// the old view counter (views are counted without cookies now, lib/posts/views.ts),
+// and Supabase Auth's session cookies (sign-in moved to Better Auth, lib/auth/server.ts).
+const OLD_COOKIES = [/^nirdeshona_visitor_id$/, /^sb-.+-auth-token(\.\d+)?$/, /^nw_remember$/];
 
-export async function proxy(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const first = pathname.split("/")[1];
   const preferred = request.cookies.get(LOCALE_COOKIE)?.value;
@@ -26,47 +25,14 @@ export async function proxy(request: NextRequest) {
   // Admin stays English; APIs and other unprefixed routes follow the visitor's language.
   const locale: Locale = isLocale(first) ? first : pathname.startsWith("/admin") ? "en" : isLocale(preferred) ? preferred : DEFAULT_LOCALE;
   const internalPath = isLocale(first) ? pathname.slice(first.length + 1) || "/" : pathname;
-  // Rebuilt after Supabase refreshes cookies so pages see the fresh session.
-  const makeResponse = () => {
-    const requestHeaders = new Headers(request.headers);
-    requestHeaders.set(LOCALE_HEADER, locale);
-    return isLocale(first)
-      ? NextResponse.rewrite(new URL(`${internalPath}${search}`, request.url), { request: { headers: requestHeaders } })
-      : NextResponse.next({ request: { headers: requestHeaders } });
-  };
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set(LOCALE_HEADER, locale);
+  const response = isLocale(first)
+    ? NextResponse.rewrite(new URL(`${internalPath}${search}`, request.url), { request: { headers: requestHeaders } })
+    : NextResponse.next({ request: { headers: requestHeaders } });
 
-  let response = makeResponse();
-
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return request.cookies.getAll();
-        },
-
-        setAll(cookiesToSet) {
-          for (const { name, value } of cookiesToSet) {
-            request.cookies.set(name, value);
-          }
-
-          response = makeResponse();
-
-          const persistent = isPersistent(request.cookies.get(REMEMBER_COOKIE)?.value);
-          for (const { name, value, options } of cookiesToSet) {
-            response.cookies.set(name, value, withRemember(options, persistent));
-          }
-        },
-      },
-    }
-  );
-
-  // Refresh/validate Supabase auth session.
-  await supabase.auth.getUser();
-
-  if (request.cookies.has(OLD_VISITOR_COOKIE)) {
-    response.cookies.set(OLD_VISITOR_COOKIE, "", { path: "/", maxAge: 0 });
+  for (const { name } of request.cookies.getAll()) {
+    if (OLD_COOKIES.some((re) => re.test(name))) response.cookies.set(name, "", { path: "/", maxAge: 0 });
   }
 
   if (isLocale(first) && preferred !== first) {

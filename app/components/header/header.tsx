@@ -6,11 +6,10 @@ import { ArrowUpRight, LogIn, Sparkles } from "lucide-react";
 
 import { LanguageMenu, LanguageSwitcher } from "@/app/components/language-switcher";
 import ThemeToggle from "@/app/components/theme-toggle";
-import { getSessionUser } from "@/lib/auth/session";
+import { endSession, getSessionUser } from "@/lib/auth/session";
 import { sql } from "@/lib/db";
 import { localizePath } from "@/lib/i18n/config";
 import { getI18n, getLocale } from "@/lib/i18n/server";
-import { createClient } from "@/lib/supabase/server";
 
 import DesktopNav from "./desktop-nav";
 import MobileNav from "./mobile-nav";
@@ -20,8 +19,7 @@ import UserMenu from "./user-menu";
 
 async function signOut() {
   "use server";
-  const supabase = await createClient();
-  await supabase.auth.signOut();
+  await endSession();
   // Server actions can't close over render values, so the locale is read here.
   redirect(localizePath(await getLocale(), "/login"));
 }

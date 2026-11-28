@@ -35,12 +35,12 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
              u.email, u.last_sign_in_at,
              (select count(*)::int from comments c where c.user_id = p.id) as comments,
              (select string_agg(cl.name, ', ') from client_members m join clients cl on cl.id = m.client_id where m.user_id = p.id) as clients
-      from profiles p left join auth.users u on u.id = p.id
+      from profiles p left join users u on u.id = p.id
       where ${where}
       order by p.created_at desc
       limit ${PER_PAGE} offset ${(page - 1) * PER_PAGE}
     `,
-    sql`select count(*)::int as total from profiles p left join auth.users u on u.id = p.id where ${where}`,
+    sql`select count(*)::int as total from profiles p left join users u on u.id = p.id where ${where}`,
     sql`
       select count(*)::int as all,
              count(*) filter (where role = 'ADMIN')::int as admin,

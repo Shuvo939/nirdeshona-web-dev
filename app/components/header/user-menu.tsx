@@ -58,10 +58,11 @@ export default function UserMenu({
 
   useEffect(() => {
     function handleOutside(event: MouseEvent) {
-      if (
-        menuRef.current &&
-        !menuRef.current.contains(event.target as Node)
-      ) {
+      const target = event.target as Element;
+      // The log-out confirmation renders in a Portal (outside the menu's DOM);
+      // closing the menu there would unmount it before its button's click.
+      if (target.closest?.("[role=alertdialog], [role=dialog]")) return;
+      if (menuRef.current && !menuRef.current.contains(target)) {
         setOpen(false);
       }
     }
