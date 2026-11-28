@@ -226,7 +226,7 @@ export async function submitQuoteRequest(raw: unknown): Promise<QuoteResult> {
       sendEmail({
         to: d.email,
         replyTo: adminEmail || site.email,
-        subject: `We received your quote request ${reference} — Nirdeshona Web`,
+        subject: `We received your quote request ${reference} — ${site.legalName}`,
         heading: `Thanks, ${d.name.split(" ")[0]}!`,
         body: `We've received your request and will reply within 24 hours with a written scope and a fixed quote. Nothing is charged until you approve that quote.\n\n${summary}`,
         cta: { label: "See our work while you wait", url: `${site.url}/projects` },
