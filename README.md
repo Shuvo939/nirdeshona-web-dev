@@ -11,9 +11,10 @@ npm install
 ## 2. Create a Supabase project
 
 1. Go to https://supabase.com → New Project (free tier).
-2. Project Settings → API → copy `Project URL` and `anon public` key.
-3. Project Settings → Database → Connection string → copy the **Session pooler** URI (this works reliably from Vercel's serverless functions).
-4. Copy `.env.example` to `.env.local` and fill in `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `DATABASE_URL`.
+2. Project Settings → Database → Connection string → copy the **Session pooler** URI (this works reliably from Vercel's serverless functions).
+3. Copy `.env.example` to `.env.local` and fill in `DATABASE_URL`, `AUTH_SECRET` and the rest.
+
+Supabase is used only as the Postgres database. Sign-in is Better Auth (`lib/auth/server.ts`), with its tables in `public.users / sessions / accounts / verifications`.
 
 ## 3. Run the schema migration
 

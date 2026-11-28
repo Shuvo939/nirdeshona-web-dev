@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 
 import { useI18n } from "@/lib/i18n/client";
-import { createClient } from "@/lib/supabase/client";
 
 /* Minimal typings for Google Identity Services. */
 interface GsiButtonOptions {
@@ -79,17 +78,17 @@ function GoogleIcon() {
 
 /**
  * "Continue with Google". Uses Google's own popup button (the consent screen
- * shows web.nirdeshona.com), then signs in without leaving the page. Falls back
- * to the Supabase redirect flow if the client ID or Google's script isn't available.
+ * shows web.nirdeshona.com), then signs in without leaving the page. If Google's
+ * script can't load, a plain button retries it.
  */
 export default function GoogleSignIn({
   clientId,
   mode = "signin",
-  next = "/account",
   onSignedIn,
 }: {
   clientId: string | null;
   mode?: "signin" | "signup";
+  /** Kept for callers; the popup flow returns to the same page. */
   next?: string;
   onSignedIn: (info: { isNew: boolean }) => void;
 }) {
@@ -180,19 +179,16 @@ export default function GoogleSignIn({
     };
   }, [clientId, mode, onCredential, locale, retry, dark]);
 
-  async function redirectFlow() {
-    setState("working");
-    const { error } = await createClient().auth.signInWithOAuth({
-      provider: "google",
-      options: {
-        redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
-        queryParams: { prompt: "select_account" },
-      },
-    });
-    if (error) {
-      setError(L("Couldn't reach Google. Please try again.", "Google-এ যাওয়া যায়নি। আবার চেষ্টা করুন।"));
-      setState("fallback");
+  // Google's script failed or is blocked: try once more; on hosts Google doesn't
+  // accept (e.g. Vercel previews) explain instead.
+  function fallbackClick() {
+    if (clientId && ALLOWED_HOSTS.includes(window.location.hostname)) {
+      setError(null);
+      setState("loading");
+      setRetry((n) => n + 1);
+      return;
     }
+    setError(L("Google sign-in works on web.nirdeshona.com. Please use your email here.", "Google দিয়ে লগইন web.nirdeshona.com-এ কাজ করে। এখানে ইমেইল দিয়ে লগইন করুন।"));
   }
 
   return (
@@ -200,7 +196,7 @@ export default function GoogleSignIn({
       {state === "fallback" ? (
         <button
           type="button"
-          onClick={redirectFlow}
+          onClick={fallbackClick}
           className="flex h-11 w-full items-center justify-center gap-3 rounded-full border border-neutral-300 bg-white text-sm font-medium text-neutral-800 transition hover:bg-neutral-100"
         >
           <GoogleIcon />

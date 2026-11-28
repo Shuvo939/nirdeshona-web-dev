@@ -38,7 +38,7 @@ export default async function AdminCommentsPage({ searchParams }: { searchParams
                 from comment_reports r where r.comment_id = c.id and r.resolved_at is null) as reports
       from comments c
       join profiles p on p.id = c.user_id
-      left join auth.users u on u.id = c.user_id
+      left join users u on u.id = c.user_id
       join posts po on po.id = c.post_id
       where ${where}
       order by c.created_at desc

@@ -27,7 +27,7 @@ async function afterLinked(rows: { client_id: string; user_id: string }[], notif
     await sql`update profiles set role = 'CLIENT' where id = ${row.user_id} and role = 'USER'`;
     const [info] = await sql`
       select c.name as client_name, u.email, p.full_name
-      from clients c, auth.users u join profiles p on p.id = u.id
+      from clients c, users u join profiles p on p.id = u.id
       where c.id = ${row.client_id} and u.id = ${row.user_id}
     `;
     if (!info) continue;
@@ -54,10 +54,10 @@ export async function syncClientAccessForUser(userId: string) {
     const rows = (await sql`
       insert into client_members (client_id, user_id)
       select c.id, u.id
-      from auth.users u
+      from users u
       join clients c on c.contact_email is not null and lower(c.contact_email) = lower(u.email)
       where u.id = ${userId}
-        and u.email_confirmed_at is not null
+        and u.email_verified
         and not exists (select 1 from client_member_blocks b where b.client_id = c.id and b.user_id = u.id)
       on conflict do nothing
       returning client_id, user_id
@@ -76,11 +76,11 @@ export async function syncClientAccessForClient(clientId: string) {
     insert into client_members (client_id, user_id)
     select c.id, u.id
     from clients c
-    join auth.users u on lower(u.email) = lower(c.contact_email)
+    join users u on lower(u.email) = lower(c.contact_email)
     join profiles p on p.id = u.id
     where c.id = ${clientId}
       and c.contact_email is not null
-      and u.email_confirmed_at is not null
+      and u.email_verified
       and not p.is_banned
       and not exists (select 1 from client_member_blocks b where b.client_id = c.id and b.user_id = u.id)
     on conflict do nothing
@@ -97,7 +97,7 @@ export async function phoneMatchesForClient(clientId: string) {
   if (!key) return [];
   return (await sql`
     select p.id, p.full_name, u.email, p.phone
-    from profiles p join auth.users u on u.id = p.id
+    from profiles p join users u on u.id = p.id
     where p.phone is not null
       and right(regexp_replace(p.phone, '\\D', '', 'g'), 10) = ${key}
       and not exists (select 1 from client_members m where m.client_id = ${clientId} and m.user_id = p.id)

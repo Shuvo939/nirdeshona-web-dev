@@ -10,7 +10,7 @@ import { sql } from "@/lib/db";
 const Role = z.enum(["ADMIN", "CLIENT", "USER"]);
 
 async function nameOf(userId: string) {
-  const [row] = await sql`select coalesce(p.full_name, u.email) as name from profiles p left join auth.users u on u.id = p.id where p.id = ${userId}`;
+  const [row] = await sql`select coalesce(p.full_name, u.email) as name from profiles p left join users u on u.id = p.id where p.id = ${userId}`;
   return row?.name ?? "a user";
 }
 

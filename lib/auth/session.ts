@@ -1,8 +1,9 @@
 import { cache } from "react";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
+import { getAuth } from "@/lib/auth/server";
 import { sql } from "@/lib/db";
-import { createClient } from "@/lib/supabase/server";
 
 export type SessionUser = {
   id: string;
@@ -18,11 +19,9 @@ export type SessionUser = {
 
 /** One auth check per request: the header, layout and page share the result. */
 export const getSessionUser = cache(async function getSessionUser(): Promise<SessionUser | null> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
+  // Usually answered from the signed session cookie, without a database read.
+  const session = await getAuth().api.getSession({ headers: await headers() }).catch(() => null);
+  const user = session?.user;
   if (!user) return null;
 
   const [profile] = await sql`
@@ -41,7 +40,7 @@ export const getSessionUser = cache(async function getSessionUser(): Promise<Ses
     phone: profile?.phone ?? null,
     company: profile?.company ?? null,
     isBanned: Boolean(profile?.is_banned),
-    createdAt: String(profile?.created_at ?? user.created_at),
+    createdAt: String(profile?.created_at ?? user.createdAt.toISOString()),
   };
 });
 
@@ -59,4 +58,12 @@ export async function getClientMemberships(userId: string) {
     where cm.user_id = ${userId}
     order by c.name asc
   `) as unknown as { id: string; name: string; slug: string; logo_url: string | null }[];
+}
+
+/** Ends this browser's session (or every session of the user with `everywhere`). */
+export async function endSession({ everywhere = false } = {}) {
+  const auth = getAuth();
+  const h = await headers();
+  if (everywhere) await auth.api.revokeSessions({ headers: h }).catch(() => {});
+  await auth.api.signOut({ headers: h }).catch(() => {});
 }

@@ -2,17 +2,15 @@ import type { ReactNode } from "react";
 import { LogOut } from "lucide-react";
 
 import SideNav, { type SideNavGroup } from "@/app/components/side-nav";
-import { getClientMemberships, requireUser } from "@/lib/auth/session";
+import { endSession, getClientMemberships, requireUser } from "@/lib/auth/session";
 import { syncClientAccessForUser } from "@/lib/clients/access";
 import { sql } from "@/lib/db";
-import { createClient } from "@/lib/supabase/server";
 import ConfirmButton from "@/app/components/confirm-button";
 import { getI18n } from "@/lib/i18n/server";
 
 async function signOut() {
   "use server";
-  const supabase = await createClient();
-  await supabase.auth.signOut();
+  await endSession();
   const { redirect } = await import("next/navigation");
   const { localizePath } = await import("@/lib/i18n/config");
   const { getLocale } = await import("@/lib/i18n/server");

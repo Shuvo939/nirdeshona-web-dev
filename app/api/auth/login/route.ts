@@ -1,11 +1,13 @@
+import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { friendlyAuthError } from "@/lib/auth/errors";
+import { authErrorCode, authErrorMessage } from "@/lib/auth/errors";
+import { isLegacyHash, hashPassword } from "@/lib/auth/password";
+import { getAuth } from "@/lib/auth/server";
 import { verifyCaptcha } from "@/lib/captcha";
-import { REMEMBER_COOKIE } from "@/lib/supabase/remember";
-import { createClient } from "@/lib/supabase/server";
 import { syncClientAccessForUser } from "@/lib/clients/access";
+import { sql } from "@/lib/db";
 
 export const runtime = "nodejs";
 
@@ -25,19 +27,31 @@ export async function POST(request: Request) {
   const captcha = await verifyCaptcha(captchaToken, captchaAnswer);
   if (!captcha.ok) return NextResponse.json({ error: captcha.error, captcha: true }, { status: 400 });
 
-  // Session cookies are written with (or without) a lifetime depending on "Remember me".
-  const supabase = await createClient({ persistent: remember });
-  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) return NextResponse.json({ error: friendlyAuthError(error.message) }, { status: 401 });
-  if (data.user) await syncClientAccessForUser(data.user.id);
+  // Without "Remember me" the session cookie ends with the browser.
+  let userId: string;
+  try {
+    const result = await getAuth().api.signInEmail({
+      body: { email, password, rememberMe: remember, callbackURL: "/account" },
+      headers: await headers(),
+    });
+    userId = result.user.id;
+  } catch (error) {
+    const unverified = authErrorCode(error) === "EMAIL_NOT_VERIFIED";
+    return NextResponse.json({ error: authErrorMessage(error, "Incorrect email or password.") }, { status: unverified ? 403 : 401 });
+  }
 
-  const response = NextResponse.json({ ok: true });
-  response.cookies.set(REMEMBER_COOKIE, remember ? "1" : "0", {
-    path: "/",
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    httpOnly: false, // the browser Supabase client reads it when refreshing tokens
-    ...(remember ? { maxAge: 400 * 24 * 60 * 60 } : {}),
-  });
-  return response;
+  await syncClientAccessForUser(userId);
+  await upgradeLegacyHash(userId, password);
+  return NextResponse.json({ ok: true });
+}
+
+/** Passwords copied from Supabase are bcrypt; store them as scrypt once the password is known to be right. */
+async function upgradeLegacyHash(userId: string, password: string) {
+  try {
+    const [row] = await sql`select id, password from accounts where user_id = ${userId} and provider_id = 'credential'`;
+    if (!row?.password || !isLegacyHash(row.password)) return;
+    await sql`update accounts set password = ${await hashPassword(password)}, updated_at = now() where id = ${row.id}`;
+  } catch (error) {
+    console.warn("[auth] couldn't upgrade password hash", error);
+  }
 }

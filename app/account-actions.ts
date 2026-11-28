@@ -5,9 +5,8 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import type { FormState } from "@/app/(account)/client/actions";
-import { getSessionUser } from "@/lib/auth/session";
+import { endSession, getSessionUser } from "@/lib/auth/session";
 import { sql } from "@/lib/db";
-import { createClient } from "@/lib/supabase/server";
 
 const ProfileSchema = z.object({
   fullName: z.string().trim().min(2, "Enter your full name").max(100, "Name is too long"),
@@ -52,7 +51,6 @@ export async function updateProfile(_prev: FormState, formData: FormData): Promi
 }
 
 export async function signOutEverywhere() {
-  const supabase = await createClient();
-  await supabase.auth.signOut({ scope: "global" });
+  await endSession({ everywhere: true });
   redirect("/login");
 }
