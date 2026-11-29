@@ -1,6 +1,5 @@
 import { getSessionUser } from "@/lib/auth/session";
 import MarkReadOnView from "@/app/components/notifications/mark-read-on-view";
-import { ReportStrip } from "@/app/components/report/report-button";
 import { getPostComments, getPostReactionSummary } from "@/lib/comments";
 import { sql } from "@/lib/db";
 import { getI18n } from "@/lib/i18n/server";
@@ -39,7 +38,7 @@ export default async function PostPage({ post, tags }: { post: Post; tags: Tag[]
 
   return (
     <main className="min-h-screen bg-white">
-      <PostHero post={post} commentCount={comments.length} />
+      <PostHero post={post} commentCount={comments.length} canReport={user?.id !== post.author_id} />
 
       <div className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-12 px-5 pb-12 pt-8 sm:px-8 lg:grid-cols-[minmax(0,1fr)_280px] lg:px-10 lg:pb-16 lg:pt-10">
         <div className="min-w-0">
@@ -50,16 +49,6 @@ export default async function PostPage({ post, tags }: { post: Post; tags: Tag[]
             </figure>
           )}
           <PostContent post={post} />
-          {user?.id !== post.author_id && (
-            <div className="mt-10">
-              <ReportStrip
-                target="post"
-                targetId={post.id}
-                text={L("Spotted a mistake or something that shouldn't be here?", "লেখায় ভুল বা আপত্তিকর কিছু চোখে পড়েছে?")}
-                label={L("Report", "রিপোর্ট করুন")}
-              />
-            </div>
-          )}
 
           <PostReactions
             postId={post.id}

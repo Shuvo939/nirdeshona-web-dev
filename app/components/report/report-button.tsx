@@ -16,21 +16,26 @@ export default function ReportButton({
   label,
   className = "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-3.5 text-sm font-medium text-neutral-600 transition hover:border-neutral-300 hover:text-neutral-950 disabled:cursor-default disabled:border-emerald-200 disabled:bg-emerald-50 disabled:text-emerald-800",
   iconClassName = "h-4 w-4",
+  sentLabel,
+  title,
 }: {
   target: ReportTarget;
   targetId?: string | null;
   label?: string;
   className?: string;
   iconClassName?: string;
+  /** Shorter text after sending, for tight rows. */
+  sentLabel?: string;
+  title?: string;
 }) {
   const { L } = useI18n();
   const [open, setOpen] = useState(false);
   const [sent, setSent] = useState(false);
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className={className} disabled={sent}>
+      <button type="button" onClick={() => setOpen(true)} className={className} disabled={sent} title={title}>
         {sent ? <Check className={iconClassName} aria-hidden /> : <Flag className={iconClassName} aria-hidden />}
-        {sent ? L("Reported — thank you", "রিপোর্ট পাঠানো হয়েছে — ধন্যবাদ") : label ?? L("Report", "রিপোর্ট")}
+        {sent ? (sentLabel ?? L("Reported — thank you", "রিপোর্ট পাঠানো হয়েছে — ধন্যবাদ")) : label ?? L("Report", "রিপোর্ট")}
       </button>
       {open && (
         <ReportDialog

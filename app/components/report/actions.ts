@@ -187,10 +187,18 @@ export async function findReportTargets(type: ReportTarget, query: string): Prom
     `;
     return rows as unknown as TargetOption[];
   }
-  const memberId = segs[0] === "members" && /^[0-9a-f-]{36}$/i.test(segs[1] ?? "") ? segs[1] : null;
+  const handle = segs[0] === "members" ? decodeURIComponent(segs[1] ?? "").toLowerCase() : null;
+  const memberId = handle && /^[0-9a-f-]{36}$/i.test(handle) ? handle : null;
+  const byName = handle && !memberId ? handle.replace(/^@/, "") : null;
   const rows = await sql`
     select id, coalesce(nullif(full_name, ''), 'A member') as title, nullif(company, '') as sub, avatar_url as image from profiles
-    where not is_banned and ${memberId ? sql`id = ${memberId}` : sql`full_name ilike ${like}`}
+    where not is_banned and ${
+      memberId
+        ? sql`id = ${memberId}`
+        : byName
+          ? sql`(username = ${byName} or id = (select user_id from username_redirects where username = ${byName}))`
+          : sql`(full_name ilike ${like} or username ilike ${like.replace(/^%@/, "%")})`
+    }
     order by full_name limit 6
   `;
   return rows as unknown as TargetOption[];

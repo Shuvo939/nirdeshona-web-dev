@@ -10,6 +10,8 @@ export type CommentNode = {
   /** The person this reply answers; shown as "@Name" before the text. */
   mention_user_id: string | null;
   mention_name: string | null;
+  mention_username: string | null;
+  username: string | null;
   full_name: string | null;
   avatar_url: string | null;
   role: string;
@@ -24,8 +26,8 @@ export type ReactionType = (typeof REACTIONS)[number];
 export async function getPostComments(postId: string, viewerId: string | null) {
   return (await sql`
     select c.id, c.parent_id, c.content, c.created_at, c.edited_at, c.user_id,
-           c.mention_user_id, m.full_name as mention_name,
-           p.full_name, p.avatar_url, p.role,
+           c.mention_user_id, m.full_name as mention_name, m.username as mention_username,
+           p.username, p.full_name, p.avatar_url, p.role,
            (select count(*)::int from comment_likes l where l.comment_id = c.id) as reaction_count,
            coalesce((select array_agg(t.reaction_type order by t.n desc, t.reaction_type)
                      from (select reaction_type, count(*) as n from comment_likes l where l.comment_id = c.id

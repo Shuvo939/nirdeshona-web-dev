@@ -94,6 +94,7 @@ export default async function SinglePostPage({
 
       pr.full_name as author_name,
       pr.avatar_url as author_avatar,
+      pr.username as author_username,
 
       ${tcol(locale, "pc.name")} as category_name,
       pc.slug as category_slug

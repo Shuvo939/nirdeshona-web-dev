@@ -3,12 +3,14 @@
 import { compressImage } from "@/lib/image-compress";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, Loader2 } from "lucide-react";
+import { AtSign, CheckCircle2, Loader2, XCircle } from "lucide-react";
 
 import ConfirmDialog from "@/app/components/confirm-dialog";
+import Link from "@/app/components/locale-link";
 
 import AvatarCropper from "@/app/components/avatar-cropper";
-import { updateProfile } from "@/app/account-actions";
+import { checkUsername, updateProfile } from "@/app/account-actions";
+import { normalizeUsername, USERNAME_MAX } from "@/lib/usernames";
 import type { FormState } from "@/app/(account)/client/actions";
 import { useI18n } from "@/lib/i18n/client";
 
@@ -20,7 +22,7 @@ export default function ProfileForm({
   between,
 }: {
   between?: React.ReactNode;
-  initial: { fullName: string; email: string; phone: string; company: string; bio: string; avatarUrl: string | null };
+  initial: { fullName: string; email: string; phone: string; company: string; bio: string; avatarUrl: string | null; username: string; userId: string; siteHost: string };
 }) {
   const router = useRouter();
   const { L, num, tm, tfe } = useI18n();
@@ -168,6 +170,7 @@ export default function ProfileForm({
             <input name="company" defaultValue={initial.company} maxLength={120} className={`${inputClass} h-11`} />
           </Field>
         </div>
+        <UsernameField initial={initial.username} userId={initial.userId} siteHost={initial.siteHost} error={errors.username} saved={Boolean(state.ok && !pending)} />
         <Field label={L("About you", "আপনার সম্পর্কে")} error={errors.bio} hint={`${num(bioLength)}/${num(500)}`}>
           <textarea
             name="bio"
@@ -210,6 +213,89 @@ function Field({ label, error, hint, children }: { label: string; error?: string
         {children}
       </label>
       {error && <p className="mt-1.5 text-xs text-red-600">{error}</p>}
+    </div>
+  );
+}
+
+/**
+ * Username with a live availability check and a preview of the public link.
+ * Empty means the profile link keeps using the member id.
+ */
+function UsernameField({ initial, userId, siteHost, error, saved }: { initial: string; userId: string; siteHost: string; error?: string; saved: boolean }) {
+  const { L, tm } = useI18n();
+  const [value, setValue] = useState(initial);
+  const [status, setStatus] = useState<{ name: string; ok: boolean; error?: string } | null>(null);
+  const name = normalizeUsername(value);
+  const changed = name !== initial;
+
+  useEffect(() => {
+    if (!changed || !name) return;
+    let live = true;
+    const t = setTimeout(async () => {
+      const res = await checkUsername(name).catch(() => null);
+      if (live && res) setStatus({ name: res.name, ok: res.ok, error: res.error });
+    }, 350);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [name, changed]);
+
+  const current = status && status.name === name ? status : null;
+  const shownError = error ?? (changed && current && !current.ok ? tm(current.error) ?? current.error : undefined);
+  const path = `/members/${name || userId}`;
+
+  return (
+    <div>
+      <label className="block">
+        <span className="mb-2 flex items-center justify-between text-sm font-medium text-neutral-800">
+          {L("Username", "ইউজারনেম")}
+          <span className="text-xs font-normal text-neutral-400">{L("Optional", "ঐচ্ছিক")}</span>
+        </span>
+        <span
+          className={`flex h-11 items-center rounded-xl border bg-white transition focus-within:ring-2 ${
+            shownError ? "border-red-300 focus-within:border-red-500 focus-within:ring-red-500/10" : "border-neutral-200 focus-within:border-neutral-950 focus-within:ring-neutral-950/10"
+          }`}
+        >
+          <AtSign className="ml-3.5 h-4 w-4 shrink-0 text-neutral-400" aria-hidden />
+          <input
+            name="username"
+            value={value}
+            onChange={(e) => setValue(e.target.value.replace(/\s/g, "").toLowerCase().slice(0, USERNAME_MAX + 1))}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            autoComplete="username"
+            placeholder={L("e.g. rahim.uddin", "যেমন rahim.uddin")}
+            aria-invalid={Boolean(shownError)}
+            className="h-full min-w-0 flex-1 bg-transparent px-2 text-sm text-neutral-900 outline-none"
+          />
+          <span className="mr-3 flex w-5 shrink-0 justify-center" aria-live="polite">
+            {changed && name && !current && <Loader2 className="h-4 w-4 animate-spin text-neutral-400" aria-label={L("Checking", "যাচাই হচ্ছে")} />}
+            {changed && current?.ok && <CheckCircle2 className="h-4 w-4 text-emerald-600" aria-label={L("Available", "পাওয়া যাবে")} />}
+            {changed && current && !current.ok && <XCircle className="h-4 w-4 text-red-500" aria-hidden />}
+          </span>
+        </span>
+      </label>
+      {shownError ? (
+        <p className="mt-1.5 text-xs text-red-600">{shownError}</p>
+      ) : (
+        <p className="mt-1.5 break-all text-xs text-neutral-500">
+          {changed && current?.ok && name ? L("Available — save to use it. ", "পাওয়া যাবে — ব্যবহার করতে সেভ করুন। ") : null}
+          {L("Your public profile: ", "আপনার পাবলিক প্রোফাইল: ")}
+          {saved || !changed ? (
+            <Link href={path} className="font-medium text-neutral-800 hover:underline">
+              {siteHost}
+              {path}
+            </Link>
+          ) : (
+            <span className="font-medium text-neutral-800">
+              {siteHost}
+              {path}
+            </span>
+          )}
+        </p>
+      )}
     </div>
   );
 }

@@ -3,6 +3,7 @@ import "server-only";
 import type { ProjectCardData } from "@/app/components/project-card";
 import { sql } from "@/lib/db";
 import { tcol } from "@/lib/i18n/sql";
+import { normalizeUsername } from "@/lib/usernames";
 
 /*
  * Public member profiles (/members, /members/[id]).
@@ -14,6 +15,7 @@ import { tcol } from "@/lib/i18n/sql";
 
 export type MemberCard = {
   id: string;
+  username: string | null;
   full_name: string | null;
   avatar_url: string | null;
   company: string | null;
@@ -40,10 +42,34 @@ export const isMemberId = (id: string) => UUID.test(id);
 
 const titleCol = (locale: "bn" | "en") => (locale === "bn" ? sql`coalesce(nullif(po.title_bn, ''), po.title)` : sql`po.title`);
 
+/**
+ * Finds a member by id, username or a username they used before.
+ * `canonical` is the handle the URL should use (username when set).
+ */
+export async function resolveMember(handle: string) {
+  const raw = decodeURIComponent(handle).trim();
+  let id: string | null = null;
+  if (isMemberId(raw)) id = raw;
+  else {
+    const name = normalizeUsername(raw);
+    if (!/^[a-z0-9._]{3,30}$/.test(name)) return null;
+    const [row] = await sql`
+      select id from profiles where username = ${name}
+      union all
+      select user_id from username_redirects where username = ${name}
+      limit 1
+    `;
+    id = (row?.id as string | undefined) ?? null;
+  }
+  if (!id) return null;
+  const member = await getMember(id);
+  return member ? { member, canonical: member.username || member.id } : null;
+}
+
 export async function getMember(id: string) {
   if (!isMemberId(id)) return null;
   const [row] = await sql`
-    select p.id, p.full_name, p.avatar_url, p.company, p.bio, p.role = 'ADMIN' as is_team, p.created_at as joined_at,
+    select p.id, p.username, p.full_name, p.avatar_url, p.company, p.bio, p.role = 'ADMIN' as is_team, p.created_at as joined_at,
            exists (select 1 from client_members cm where cm.user_id = p.id) as is_client,
            (select count(*)::int from comments c join posts po on po.id = c.post_id
              where c.user_id = p.id and c.status = 'visible' and po.status = 'published') as comment_count,
@@ -86,14 +112,14 @@ export async function listMembers({ q, page }: { q: string; page: number }) {
   const offset = (Math.max(1, page) - 1) * MEMBERS_PER_PAGE;
   const rows = (await sql`
     with active as (
-      select p.id, p.full_name, p.avatar_url, p.company, p.bio, p.role = 'ADMIN' as is_team, p.created_at as joined_at,
+      select p.id, p.username, p.full_name, p.avatar_url, p.company, p.bio, p.role = 'ADMIN' as is_team, p.created_at as joined_at,
              exists (select 1 from client_members cm where cm.user_id = p.id) as is_client,
              (select count(*)::int from comments c join posts po on po.id = c.post_id
                where c.user_id = p.id and c.status = 'visible' and po.status = 'published') as comment_count,
              (select count(*)::int from posts po where po.author_id = p.id and po.status = 'published') as post_count
       from profiles p
       where not p.is_banned
-        and (${term} = '' or p.full_name ilike ${like} or p.company ilike ${like})
+        and (${term} = '' or p.full_name ilike ${like} or p.company ilike ${like} or p.username ilike ${like})
     )
     select *, count(*) over ()::int as total
     from active

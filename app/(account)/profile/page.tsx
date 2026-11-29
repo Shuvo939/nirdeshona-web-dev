@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import AccountHeader from "@/app/components/account-header";
 import { requireUser } from "@/lib/auth/session";
 import { sql } from "@/lib/db";
+import { site } from "@/lib/site";
 import { getI18n, msg } from "@/lib/i18n/server";
 
 import ProfileForm from "./profile-form";
@@ -13,7 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function ProfilePage() {
   const user = await requireUser("/profile");
-  const [extra] = await sql`select bio from profiles where id = ${user.id}`;
+  const [extra] = await sql`select bio, username from profiles where id = ${user.id}`;
   const { L, num } = await getI18n();
 
   const checks = [Boolean(user.fullName), Boolean(user.avatarUrl), Boolean(user.phone), Boolean(user.company), Boolean(extra?.bio)];
@@ -25,7 +26,7 @@ export default async function ProfilePage() {
     <div className="flex flex-col gap-8 px-4 py-8 sm:px-6 lg:px-0">
       <AccountHeader
         title={L("Your profile", "আপনার প্রোফাইল")}
-        description={L("This is how you appear to our team in tickets and comments.", "টিকেট ও মন্তব্যে আমাদের টিম আপনাকে এভাবেই দেখবে।")}
+        description={L("How you appear on your public profile, in comments and to our team.", "আপনার পাবলিক প্রোফাইল, মন্তব্য ও আমাদের টিমের কাছে আপনি এভাবেই দেখাবেন।")}
         crumbs={[{ label: L("Profile", "প্রোফাইল") }]}
       />
       <section className="flex max-w-3xl flex-col gap-6">
@@ -52,6 +53,9 @@ export default async function ProfilePage() {
             company: user.company ?? "",
             bio: extra?.bio ?? "",
             avatarUrl: user.avatarUrl,
+            username: extra?.username ?? "",
+            userId: user.id,
+            siteHost: site.url.replace(/^https?:\/\//, ""),
           }}
         />
       </section>

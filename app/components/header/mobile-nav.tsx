@@ -7,9 +7,11 @@ import { getContent } from "@/lib/content";
 import { useI18n } from "@/lib/i18n/client";
 import Link from "@/app/components/locale-link";
 import LoginLink from "@/app/components/auth/login-link";
+import { useReportHref } from "@/app/components/report/report-button";
 import { useEffect, useState } from "react";
 import {
   ArrowUpRight,
+  Flag,
   ChevronRight,
   Code2,
   FileText,
@@ -33,6 +35,7 @@ export default function MobileNav({
 }: Props) {
   const [open, setOpen] = useState(false);
   const { L, locale } = useI18n();
+  const reportHref = useReportHref();
   const services = getContent(locale).services.map((s) => ({
     title: s.title,
     description: s.short,
@@ -198,6 +201,14 @@ export default function MobileNav({
                   label={L("Contact", "যোগাযোগ")}
                   description={L("Let's discuss your project", "আপনার প্রজেক্ট নিয়ে কথা বলি")}
                   icon={<ArrowUpRight className="h-4 w-4" />}
+                  onClick={close}
+                />
+
+                <MobileLink
+                  href={reportHref}
+                  label={L("Report a problem", "সমস্যা জানান")}
+                  description={L("Broken page or rule-breaking content", "ভাঙা পেজ বা নিয়মবিরুদ্ধ কিছু")}
+                  icon={<Flag className="h-4 w-4" />}
                   onClick={close}
                 />
               </nav>

@@ -6,7 +6,17 @@ import { Check, Link2 } from "lucide-react";
 import { useI18n } from "@/lib/i18n/client";
 
 /** Share via the phone's share sheet, or copy the link on desktop. */
-export default function PostShareButton({ title }: { title: string }) {
+export default function PostShareButton({
+  title,
+  label,
+  ariaLabel,
+  className = "inline-flex h-9 items-center gap-1.5 rounded-full px-2 text-sm text-neutral-500 transition hover:bg-black/[0.04] hover:text-neutral-950",
+}: {
+  title: string;
+  label?: string;
+  ariaLabel?: string;
+  className?: string;
+}) {
   const { L } = useI18n();
   const [copied, setCopied] = useState(false);
 
@@ -29,11 +39,11 @@ export default function PostShareButton({ title }: { title: string }) {
     <button
       type="button"
       onClick={share}
-      aria-label={L("Share this post", "পোস্টটি শেয়ার করুন")}
-      className="inline-flex h-9 items-center gap-1.5 rounded-full px-2 text-sm text-neutral-500 transition hover:bg-black/[0.04] hover:text-neutral-950"
+      aria-label={ariaLabel ?? L("Share this post", "পোস্টটি শেয়ার করুন")}
+      className={className}
     >
       {copied ? <Check className="h-[18px] w-[18px] text-emerald-600" /> : <Link2 className="h-[18px] w-[18px]" />}
-      <span>{copied ? L("Link copied", "লিংক কপি হয়েছে") : L("Share", "শেয়ার")}</span>
+      <span>{copied ? L("Link copied", "লিংক কপি হয়েছে") : label ?? L("Share", "শেয়ার")}</span>
     </button>
   );
 }

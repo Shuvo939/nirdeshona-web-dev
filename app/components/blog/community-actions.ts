@@ -73,7 +73,9 @@ export async function addComment(input: { postId: string; parentId?: string | nu
   const [row] = await sql`
     insert into comments (post_id, user_id, parent_id, content, status, mention_user_id)
     values (${post.id}, ${user.id}, ${parentId}, ${content.data}, 'visible', ${mentionId})
-    returning id, parent_id, content, created_at, edited_at, user_id
+    returning id, parent_id, content, created_at, edited_at, user_id,
+      (select username from profiles where id = ${user.id}) as username,
+      (select username from profiles where id = ${mentionId}::uuid) as mention_username
   `;
 
   const link = `/blog/${post.slug}#comment-${row.id}`;
@@ -87,7 +89,7 @@ export async function addComment(input: { postId: string; parentId?: string | nu
   return {
     ok: true,
     comment: {
-      ...(row as unknown as Pick<CommentNode, "id" | "parent_id" | "content" | "created_at" | "edited_at" | "user_id">),
+      ...(row as unknown as Pick<CommentNode, "id" | "parent_id" | "content" | "created_at" | "edited_at" | "user_id" | "username" | "mention_username">),
       mention_user_id: mentionId,
       mention_name: mentionName,
       full_name: user.fullName,

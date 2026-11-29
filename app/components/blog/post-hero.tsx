@@ -5,6 +5,9 @@ import BlueprintBackdrop from "@/app/components/blueprint-backdrop";
 import Breadcrumbs from "@/app/components/breadcrumbs";
 import { getI18n } from "@/lib/i18n/server";
 
+import { memberPath } from "@/lib/usernames";
+import ReportButton from "@/app/components/report/report-button";
+
 import PostShareButton from "./post-share-button";
 import type { Post } from "./types";
 
@@ -23,7 +26,7 @@ function initials(name: string | null) {
  * border underneath), with an editorial, left-aligned layout: breadcrumb,
  * title, standfirst, then the byline and a compact stats/share row.
  */
-export default async function PostHero({ post, commentCount }: { post: Post; commentCount: number }) {
+export default async function PostHero({ post, commentCount, canReport = true }: { post: Post; commentCount: number; canReport?: boolean }) {
   const { L, stat, date, num, digits } = await getI18n();
   const published = post.published_at || post.created_at;
   const minutes = Math.max(1, Math.round(post.content.trim().split(/\s+/).length / 220));
@@ -58,7 +61,7 @@ export default async function PostHero({ post, commentCount }: { post: Post; com
             )}
             <div className="min-w-0">
               {post.author_id ? (
-                <Link href={`/members/${post.author_id}`} className="block truncate text-[15px] font-semibold text-neutral-950 hover:underline">
+                <Link href={memberPath(post.author_id, post.author_username)} className="block truncate text-[15px] font-semibold text-neutral-950 hover:underline">
                   {author}
                 </Link>
               ) : (
@@ -79,6 +82,17 @@ export default async function PostHero({ post, commentCount }: { post: Post; com
                 <span className="sr-only">{L("Views", "পঠিত")}:</span>
                 {stat(Number(post.views_count))}
               </span>
+              {canReport && (
+                <ReportButton
+                  target="post"
+                  targetId={post.id}
+                  label={L("Report", "রিপোর্ট")}
+                  sentLabel={L("Reported", "রিপোর্ট করা হয়েছে")}
+                  title={L("Report this article", "লেখাটি রিপোর্ট করুন")}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 transition hover:bg-black/[0.04] hover:text-neutral-950 disabled:text-emerald-700 disabled:hover:bg-transparent"
+                  iconClassName="h-[17px] w-[17px]"
+                />
+              )}
             </div>
             <div className="flex items-center">
               <a
