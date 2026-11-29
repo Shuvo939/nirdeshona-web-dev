@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { ArrowUpRight, LogIn, Sparkles } from "lucide-react";
 
 import { LanguageMenu, LanguageSwitcher } from "@/app/components/language-switcher";
+import HeaderReportLink from "./report-link";
 import ThemeToggle from "@/app/components/theme-toggle";
 import { endSession, getSessionUser } from "@/lib/auth/session";
 import { sql } from "@/lib/db";
@@ -170,7 +171,7 @@ export default async function Header() {
               Mobile: Search + Avatar
               Desktop: Search/Auth/User
           ====================================================== */}
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-3 lg:gap-1.5 xl:gap-3">
 
             {/* MOBILE SEARCH */}
             <div>
@@ -179,9 +180,12 @@ export default async function Header() {
 
             <ThemeToggle />
 
-            {/* Phones: a globe menu; larger screens: the বাং | EN pill. */}
-            <LanguageMenu className="sm:hidden" />
-            <LanguageSwitcher className="hidden sm:inline-flex" />
+            {/* Desktop: report a problem (phones get it in the menu). */}
+            <HeaderReportLink className="hidden lg:inline-flex" />
+
+            {/* Phones and small laptops (room for the report link): a globe menu; elsewhere the বাং | EN pill. */}
+            <LanguageMenu className="sm:hidden lg:inline-flex xl:hidden" />
+            <LanguageSwitcher className="hidden sm:inline-flex lg:hidden xl:inline-flex" />
 
             <Suspense fallback={<AccountPlaceholder />}>
               <AccountSlot />

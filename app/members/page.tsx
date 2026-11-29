@@ -3,6 +3,7 @@ import { BadgeCheck, ChevronLeft, ChevronRight, MessageCircle, PenLine, Search, 
 
 import Link from "@/app/components/locale-link";
 import { PageHero } from "@/app/components/marketing";
+import { memberPath } from "@/lib/usernames";
 import MemberAvatar from "@/app/components/members/member-avatar";
 import NavSubmitButton from "@/app/components/nav-submit-button";
 import { getI18n } from "@/lib/i18n/server";
@@ -76,7 +77,7 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
               {members.map((m) => (
                 <li key={m.id}>
                   <Link
-                    href={`/members/${m.id}`}
+                    href={memberPath(m.id, m.username)}
                     className="group flex h-full flex-col rounded-3xl border border-neutral-200 bg-white p-5 transition hover:border-neutral-300 hover:shadow-[0_16px_40px_rgb(var(--c-black)/0.06)]"
                   >
                     <div className="flex items-center gap-3.5">

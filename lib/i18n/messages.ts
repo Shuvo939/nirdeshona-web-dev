@@ -45,6 +45,14 @@ const BN: Record<string, string> = {
 
   // profile
   "Enter your full name": "আপনার পুরো নাম লিখুন",
+  "Use at least 3 characters.": "কমপক্ষে ৩টি অক্ষর দিন।",
+  "Use 30 characters or fewer.": "সর্বোচ্চ ৩০টি অক্ষর।",
+  "Use English letters, numbers, dots and underscores — start and end with a letter or number.":
+    "ইংরেজি অক্ষর, সংখ্যা, ডট ও আন্ডারস্কোর ব্যবহার করুন — শুরু ও শেষে অক্ষর বা সংখ্যা থাকবে।",
+  "This username is reserved.": "এই ইউজারনেমটি সংরক্ষিত।",
+  "This username is reserved for the Nirdeshona team.": "এই ইউজারনেম শুধু নির্দেশনা টিমের জন্য।",
+  "This username is already taken.": "এই ইউজারনেমটি আগেই নেওয়া হয়েছে।",
+  "You've changed your username too often today. Try again tomorrow.": "আজ অনেকবার ইউজারনেম বদলেছেন। কাল আবার চেষ্টা করুন।",
   "Name is too long": "নামটি অনেক বড়",
   "Phone number is too long": "ফোন নম্বরটি অনেক বড়",
   "Use digits, spaces and + only": "শুধু সংখ্যা, স্পেস ও + ব্যবহার করুন",

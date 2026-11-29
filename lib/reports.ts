@@ -21,7 +21,7 @@ export type MyReport = {
 };
 
 /** Title and public link of what a report is about (null when it's gone). */
-const targetColumns = sql`
+export const targetColumns = sql`
   case r.target_type
     when 'post' then (select title from posts where id = r.target_id)
     when 'project' then (select title from projects where id = r.target_id)

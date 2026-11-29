@@ -1,5 +1,6 @@
 "use client";
 
+import { memberPath } from "@/lib/usernames";
 import { shortAgo } from "@/lib/i18n/config";
 import { useI18n } from "@/lib/i18n/client";
 
@@ -365,14 +366,14 @@ function CommentItem({
         highlighted ? "-mx-2 bg-amber-50 px-2 py-1.5 ring-1 ring-amber-200" : ""
       }`}
     >
-      <Link href={`/members/${comment.user_id}`} aria-hidden tabIndex={-1} className="shrink-0 rounded-full">
+      <Link href={memberPath(comment.user_id, comment.username)} aria-hidden tabIndex={-1} className="shrink-0 rounded-full">
         <Avatar name={comment.full_name} url={comment.avatar_url} size={isReply ? "h-8 w-8" : "h-10 w-10"} />
       </Link>
       <div className="min-w-0 flex-1">
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
-              <Link href={`/members/${comment.user_id}`} className="truncate text-sm font-semibold leading-5 text-neutral-950 hover:underline">
+              <Link href={memberPath(comment.user_id, comment.username)} className="truncate text-sm font-semibold leading-5 text-neutral-950 hover:underline">
                 {comment.full_name || L("Member", "সদস্য")}
               </Link>
               {isAuthor && (
@@ -437,7 +438,7 @@ function CommentItem({
         <p className="mt-1 whitespace-pre-wrap break-words text-[15px] leading-6 text-neutral-900">
           {comment.mention_user_id && (
             <>
-              <Link href={`/members/${comment.mention_user_id}`} className="font-semibold text-neutral-950 hover:underline">
+              <Link href={memberPath(comment.mention_user_id, comment.mention_username)} className="font-semibold text-neutral-950 hover:underline">
                 @{comment.mention_name || L("Member", "সদস্য")}
               </Link>{" "}
             </>
@@ -593,6 +594,8 @@ export default function CommentsSection({
       user_id: viewer.id,
       mention_user_id: mention?.id ?? null,
       mention_name: mention?.name ?? null,
+      mention_username: null,
+      username: null,
       full_name: viewer.name,
       avatar_url: viewer.avatarUrl,
       role: viewer.isAdmin ? "ADMIN" : "USER",

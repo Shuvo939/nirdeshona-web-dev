@@ -16,7 +16,8 @@ export function isUnlocalizedPath(pathname: string) {
     /^\/(admin|api|auth|_next|monitoring|og|icons)(\/|$)/.test(pathname) ||
     /^\/blog\/rss\.xml$/.test(pathname) ||
     /^\/(robots\.txt|sitemap\.xml|manifest\.webmanifest|favicon\.ico|icon\.svg|apple-icon(\.png)?)$/.test(pathname) ||
-    /\.[a-z0-9]{2,5}$/i.test(pathname)
+    // Files have extensions — but member usernames may contain dots (/members/rahim.uddin).
+    (/\.[a-z0-9]{2,5}$/i.test(pathname) && !/^\/(?:[a-z]{2}\/)?members\/[^/]+$/.test(pathname))
   );
 }
 

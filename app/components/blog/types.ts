@@ -23,6 +23,7 @@ export type Post = {
 
   author_name: string | null;
   author_avatar: string | null;
+  author_username?: string | null;
 
   category_name: string | null;
   category_slug: string | null;
